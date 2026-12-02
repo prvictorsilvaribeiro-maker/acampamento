@@ -1,0 +1,166 @@
+// Regras de negócio puras (sem acesso a banco) — usadas no cliente e no servidor.
+import type { Configuracao, Inscricao, Janela } from "./tipos";
+
+/** Data de hoje em Brasília, AAAA-MM-DD */
+export function hojeBrasilia(agora = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+}
+
+export function formatarData(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const [a, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}/${a}`;
+}
+
+export function formatarDataHora(iso: string | Date | null | undefined): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(iso));
+}
+
+export function formatarReais(v: number | null | undefined): string {
+  return (v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+/** Idade completa em `naData` (AAAA-MM-DD) */
+export function idadeEm(nascimento: string, naData: string): number {
+  const [an, mn, dn] = nascimento.split("-").map(Number);
+  const [a, m, d] = naData.split("-").map(Number);
+  let idade = a - an;
+  if (m < mn || (m === mn && d < dn)) idade--;
+  return idade;
+}
+
+/** Idade considerada é a do primeiro dia do acampamento */
+export function idadeNoAcampamento(nascimento: string | null, cfg: Pick<Configuracao, "data_inicio">): number | null {
+  if (!nascimento) return null;
+  return idadeEm(nascimento, cfg.data_inicio);
+}
+
+export function ehMenor(i: Pick<Inscricao, "data_nascimento">, cfg: Pick<Configuracao, "data_inicio">) {
+  const idade = idadeNoAcampamento(i.data_nascimento, cfg);
+  return idade !== null && idade < 18;
+}
+
+/** Menor de 16 anos indo de ônibus (sem os pais) precisa do termo de viagem assinado no gov.br */
+export function precisaAutorizacaoViagem(
+  i: Pick<Inscricao, "data_nascimento" | "transporte">,
+  cfg: Pick<Configuracao, "data_inicio">,
+) {
+  const idade = idadeNoAcampamento(i.data_nascimento, cfg);
+  return idade !== null && idade < 16 && i.transporte === "onibus";
+}
+
+/** 16 anos ou mais no ônibus: basta levar documento oficial com foto no embarque */
+export function precisaDocumentoComFoto(
+  i: Pick<Inscricao, "data_nascimento" | "transporte">,
+  cfg: Pick<Configuracao, "data_inicio">,
+) {
+  const idade = idadeNoAcampamento(i.data_nascimento, cfg);
+  return idade !== null && idade >= 16 && i.transporte === "onibus";
+}
+
+export const LEMBRETE_DOC_FOTO = "No embarque do ônibus, leve um documento oficial com foto (RG, CNH ou passaporte).";
+
+/** Faixas que a pessoa pode escolher pela idade no acampamento (17 e 18 escolhem entre UPA e UMP) */
+export function opcoesFaixa(idade: number | null): ("UPA" | "UMP" | "CONSELHEIRO")[] {
+  if (idade === null) return [];
+  if (idade < 17) return ["UPA"];
+  if (idade === 17) return ["UPA", "UMP"];
+  if (idade === 18) return ["UPA", "UMP", "CONSELHEIRO"];
+  return ["UMP", "CONSELHEIRO"];
+}
+
+export type SituacaoJanela = "aberta" | "futura" | "encerrada";
+
+export function situacaoJanela(j: Janela, hoje = hojeBrasilia()): SituacaoJanela {
+  if (hoje < j.abertura) return "futura";
+  if (hoje > j.fechamento) return "encerrada";
+  return "aberta";
+}
+
+/** Lote e valor pela data de envio da inscrição */
+export function loteVigente(cfg: Pick<Configuracao, "lotes">, data = hojeBrasilia()): { lote: number; valor: number } | null {
+  const lotes = [...cfg.lotes].sort((a, b) => a.ate.localeCompare(b.ate));
+  for (let k = 0; k < lotes.length; k++) {
+    if (data <= lotes[k].ate) return { lote: k + 1, valor: Number(lotes[k].valor) };
+  }
+  return null;
+}
+
+export function valorTotal(i: Pick<Inscricao, "valor_inscricao" | "valor_onibus" | "valor_ajuste">) {
+  return Number(i.valor_inscricao ?? 0) + Number(i.valor_onibus ?? 0) + Number(i.valor_ajuste ?? 0);
+}
+
+/** Prazo de pagamento: N dias após o fechamento da janela do grupo (ou após a aprovação, o que for maior) */
+export function prazoPagamento(i: Pick<Inscricao, "grupo" | "aprovada_em">, cfg: Configuracao): string | null {
+  const j = cfg.janelas_grupos.find((x) => x.grupo === i.grupo);
+  const base = [j?.fechamento, i.aprovada_em ? hojeBrasilia(new Date(i.aprovada_em)) : undefined]
+    .filter(Boolean)
+    .sort()
+    .pop();
+  if (!base) return null;
+  const d = new Date(`${base}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + cfg.prazo_pagamento_dias);
+  return d.toISOString().slice(0, 10);
+}
+
+export function normalizarNome(s: string) {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** "Daniel Ribeiro Gouvea" -> "Daniel R. G." (para buscas públicas) */
+export function nomeMascarado(nome: string | null) {
+  if (!nome) return "—";
+  const partes = nome.trim().split(/\s+/);
+  return [partes[0], ...partes.slice(1).map((p) => `${p[0].toUpperCase()}.`)].join(" ");
+}
+
+export function emailMascarado(email: string) {
+  const [u, d] = email.split("@");
+  return `${u.slice(0, 2)}${"*".repeat(Math.max(2, u.length - 2))}@${d}`;
+}
+
+export function apenasDigitos(s: string) {
+  return (s || "").replace(/\D/g, "");
+}
+
+export function cpfValido(valor: string) {
+  const c = apenasDigitos(valor);
+  if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  const dv = (base: string, peso: number) => {
+    let soma = 0;
+    for (const ch of base) soma += Number(ch) * peso--;
+    const r = (soma * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return dv(c.slice(0, 9), 10) === Number(c[9]) && dv(c.slice(0, 10), 11) === Number(c[10]);
+}
+
+export function formatarCpf(valor: string | null | undefined) {
+  const c = apenasDigitos(valor ?? "");
+  if (c.length !== 11) return valor ?? "";
+  return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
+}
+
+/** CPF parcialmente oculto: ***.333.123-** */
+export function cpfMascarado(valor: string | null | undefined) {
+  const c = apenasDigitos(valor ?? "");
+  if (c.length !== 11) return "";
+  return `***.${c.slice(3, 6)}.${c.slice(6, 9)}-**`;
+}
+
+export function formatarTelefone(valor: string | null | undefined) {
+  const t = apenasDigitos(valor ?? "");
+  if (t.length === 11) return `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}`;
+  if (t.length === 10) return `(${t.slice(0, 2)}) ${t.slice(2, 6)}-${t.slice(6)}`;
+  return valor ?? "";
+}

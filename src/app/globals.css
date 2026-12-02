@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --color-mata-50: #f1f7f2;
+  --color-mata-100: #dcecdf;
+  --color-mata-200: #b9d9c0;
+  --color-mata-500: #2f7a46;
+  --color-mata-600: #226238;
+  --color-mata-700: #1a4f2d;
+  --color-mata-800: #14532d;
+  --color-mata-900: #0f3d22;
+  --color-areia: #f6f2ea;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  background: var(--color-areia);
+  color: #1f2937;
+}
+
+@layer components {
+  .cartao { @apply rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-6; }
+  .rotulo { @apply mb-1.5 block text-sm font-medium text-slate-700; }
+  .campo {
+    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base outline-none transition
+      focus:border-mata-500 focus:ring-2 focus:ring-mata-200;
+  }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50; }
+  .btn-primario { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 bg-mata-700 text-white hover:bg-mata-800; }
+  .btn-secundario { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 border border-slate-300 bg-white text-slate-800 hover:bg-slate-50; }
+  .btn-perigo { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 bg-rose-600 text-white hover:bg-rose-700; }
+  .opcao {
+    @apply flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-left transition
+      hover:border-mata-500;
+  }
+  .opcao-ativa { @apply border-mata-600 bg-mata-50 ring-2 ring-mata-200; }
+  .chip { @apply cursor-pointer rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm transition hover:border-mata-500; }
+  .chip-ativo { @apply border-mata-600 bg-mata-700 text-white; }
+}

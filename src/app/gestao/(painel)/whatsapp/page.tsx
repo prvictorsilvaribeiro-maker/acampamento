@@ -1,0 +1,72 @@
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { getConfig } from "@/lib/config";
+import { urlBase } from "@/lib/acesso";
+import { codigoComprovante } from "@/lib/codigo";
+import { contatoWhatsApp, mensagemWhatsApp, type TipoMensagem } from "@/lib/whatsapp";
+import { formatarDataHora, formatarReais, valorTotal } from "@/lib/regras";
+import type { Inscricao } from "@/lib/tipos";
+import { MensagemWhatsApp } from "../inscricao/[numero]/acoes";
+
+export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">) {
+  const sp = await props.searchParams;
+  const verEnviadas = sp.enviadas === "1";
+  const cfg = await getConfig();
+  const base = await urlBase();
+  const sql = db();
+  const cobrancas = await sql<Inscricao[]>`
+    select * from inscricoes where status = 'aguardando_pagamento'
+      ${verEnviadas ? sql`` : sql`and whatsapp_cobranca_em is null`} order by aprovada_em`;
+  const confirmacoes = await sql<Inscricao[]>`
+    select * from inscricoes where status = 'confirmada'
+      ${verEnviadas ? sql`` : sql`and whatsapp_confirmacao_em is null`} order by pagamento_confirmado_em`;
+
+  const bloco = (titulo: string, tipo: TipoMensagem, lista: Inscricao[]) => (
+    <section className="space-y-3">
+      <h2 className="text-lg font-bold">{titulo} <span className="text-slate-500">({lista.length})</span></h2>
+      {lista.length === 0 && <p className="cartao text-sm text-slate-500">Nada pendente aqui.</p>}
+      {lista.map((i) => {
+        const zap = contatoWhatsApp(i, cfg);
+        const enviadaEm = tipo === "cobranca" ? i.whatsapp_cobranca_em : i.whatsapp_confirmacao_em;
+        return (
+          <details key={i.id} className="cartao group" open={lista.length <= 3}>
+            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
+              <span>
+                <b>{i.nome}</b> <span className="text-sm text-slate-500">· nº {i.numero} · {formatarReais(valorTotal(i))}</span>
+                <span className="block text-xs text-slate-500">
+                  Para: {zap.menor ? `${i.resp_nome} (${i.resp_parentesco})` : i.nome}
+                  {enviadaEm ? ` · enviada em ${formatarDataHora(enviadaEm)}` : ""}
+                </span>
+              </span>
+              <span className="text-sm font-medium text-mata-700 group-open:hidden">Abrir mensagem</span>
+            </summary>
+            <div className="mt-3">
+              <MensagemWhatsApp compacto id={i.id} tipo={tipo} titulo="" telefone={zap.telefone} enviadaEm={enviadaEm}
+                texto={mensagemWhatsApp(tipo, i, cfg, base, codigoComprovante(i.numero))} />
+              <Link href={`/gestao/inscricao/${i.numero}`} className="mt-2 inline-block text-xs text-mata-700 hover:underline">Ver inscrição</Link>
+            </div>
+          </details>
+        );
+      })}
+    </section>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="cartao flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">Fila do WhatsApp</h2>
+          <p className="text-sm text-slate-600">
+            Toque em “Abrir no WhatsApp”: a conversa abre sem salvar o contato, com a mensagem pronta. Envie e volte para a próxima.
+            A mensagem sai da fila quando é aberta ou marcada como enviada.
+          </p>
+        </div>
+        <Link className="btn-secundario" href={verEnviadas ? "/gestao/whatsapp" : "/gestao/whatsapp?enviadas=1"}>
+          {verEnviadas ? "Mostrar só pendentes" : "Mostrar também as enviadas"}
+        </Link>
+      </div>
+      {bloco("Cobranças (inscrições aprovadas)", "cobranca", cobrancas)}
+      {bloco("Confirmações (pagamento recebido)", "confirmacao", confirmacoes)}
+    </div>
+  );
+}
