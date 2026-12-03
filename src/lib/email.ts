@@ -1,32 +1,37 @@
 import "server-only";
 
+import nodemailer, { type Transporter } from "nodemailer";
+
 type Anexo = { filename: string; content: Buffer };
 
+let transporte: Transporter | null = null;
+function gmail() {
+  const user = process.env.GMAIL_USUARIO;
+  const pass = process.env.GMAIL_SENHA_APP?.replace(/\s/g, ""); // a senha de app vem em blocos com espaços
+  if (!user || !pass) return null;
+  transporte ??= nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
+  return { transporte, user };
+}
+
 /**
- * Envia e-mail pelo Resend (plano gratuito: 100/dia). Sem RESEND_API_KEY, apenas registra no log —
- * útil em desenvolvimento. Falhas de e-mail nunca quebram o fluxo da inscrição.
+ * Envia e-mail pelo Gmail da Juventude (senha de app; até ~500 por dia, de graça).
+ * Sem GMAIL_USUARIO/GMAIL_SENHA_APP, só registra no log. Falha de e-mail nunca quebra o fluxo.
  */
 export async function enviarEmail(para: string, assunto: string, html: string, anexos: Anexo[] = []) {
-  const chave = process.env.RESEND_API_KEY;
-  const de = process.env.EMAIL_REMETENTE ?? "Acampamento Juv IPBSB <onboarding@resend.dev>";
-  if (!chave) {
+  const g = gmail();
+  if (!g) {
     console.log(`[email simulado] para=${para} assunto="${assunto}"\n${html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 600)}`);
     return { ok: true, simulado: true };
   }
   try {
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: de,
-        to: [para],
-        subject: assunto,
-        html,
-        attachments: anexos.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })),
-      }),
+    await g.transporte.sendMail({
+      from: `"${process.env.EMAIL_NOME_REMETENTE ?? "Acampamento Juv IPBSB"}" <${g.user}>`,
+      to: para,
+      subject: assunto,
+      html,
+      attachments: anexos.map((a) => ({ filename: a.filename, content: a.content })),
     });
-    if (!r.ok) console.error("Falha no envio de e-mail", r.status, await r.text());
-    return { ok: r.ok, simulado: false };
+    return { ok: true, simulado: false };
   } catch (e) {
     console.error("Falha no envio de e-mail", e);
     return { ok: false, simulado: false };
