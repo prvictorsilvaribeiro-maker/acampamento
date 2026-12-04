@@ -65,13 +65,26 @@ export function precisaDocumentoComFoto(
 
 export const LEMBRETE_DOC_FOTO = "No embarque do ônibus, leve um documento oficial com foto (RG, CNH ou passaporte).";
 
-/** Faixas que a pessoa pode escolher pela idade no acampamento (17 e 18 escolhem entre UPA e UMP) */
-export function opcoesFaixa(idade: number | null): ("UPA" | "UMP" | "CONSELHEIRO")[] {
+/** Idade mínima para participar (na data de início do acampamento) */
+export const IDADE_MINIMA = 14;
+
+/** Faixas que a pessoa pode escolher pela idade no acampamento (17 e 18 escolhem entre UPA e UMP).
+ *  Visitante não pode ir como conselheiro. */
+export function opcoesFaixa(idade: number | null, visitante = false): ("UPA" | "UMP" | "CONSELHEIRO")[] {
   if (idade === null) return [];
-  if (idade < 17) return ["UPA"];
-  if (idade === 17) return ["UPA", "UMP"];
-  if (idade === 18) return ["UPA", "UMP", "CONSELHEIRO"];
-  return ["UMP", "CONSELHEIRO"];
+  const base: ("UPA" | "UMP" | "CONSELHEIRO")[] =
+    idade < 17 ? ["UPA"] : idade === 17 ? ["UPA", "UMP"] : idade === 18 ? ["UPA", "UMP", "CONSELHEIRO"] : ["UMP", "CONSELHEIRO"];
+  return visitante ? base.filter((f) => f !== "CONSELHEIRO") : base;
+}
+
+/** "07/10/2007" -> "2007-10-07" (ou "" se inválida) */
+export function dataBrParaIso(br: string): string {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br.trim());
+  if (!m) return "";
+  const [, d, mes, a] = m;
+  const dt = new Date(`${a}-${mes}-${d}T12:00:00Z`);
+  if (Number.isNaN(dt.getTime()) || dt.getUTCDate() !== Number(d) || dt.getUTCMonth() + 1 !== Number(mes)) return "";
+  return `${a}-${mes}-${d}`;
 }
 
 export type SituacaoJanela = "aberta" | "futura" | "encerrada";
