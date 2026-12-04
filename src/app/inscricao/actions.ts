@@ -6,7 +6,7 @@ import {
   evidenciaRequisicao, gravarCookieAcesso, inscricaoComAcesso, novoToken,
 } from "@/lib/acesso";
 import {
-  apenasDigitos, cpfValido, opcoesFaixa, ehMenor, formatarData, formatarReais, idadeNoAcampamento,
+  IDADE_MINIMA, apenasDigitos, cpfValido, opcoesFaixa, ehMenor, formatarData, formatarReais, idadeNoAcampamento,
   loteVigente, normalizarNome, precisaAutorizacaoViagem, situacaoJanela,
 } from "@/lib/regras";
 import { textoAutorizacao, textoDeclaracaoFicha, textoPrivacidade, sha256 } from "@/lib/termos";
@@ -62,7 +62,8 @@ function validarEtapa(etapa: string, d: DadosEtapa, atual: Inscricao, cfg: Await
       if (s === "encerrada") return `As inscrições do Grupo ${d.grupo} encerraram em ${formatarData(j.fechamento)}.`;
       if (d.grupo === 2 && !(d.vinculo_grupo2 && d.vinculo_grupo2 in VINCULOS_GRUPO2)) return "Informe seu vínculo com a IPBSB.";
       if (d.grupo === 2 && d.vinculo_grupo2 !== "juventude" && !txt(d.vinculo_nome)) return "Informe o nome do inscrito do Grupo 1.";
-      if (typeof d.visitante !== "boolean") return "Responda se você é visitante.";
+      if (d.grupo === 1 && d.visitante) return "O Grupo 1 é para membros da IPBSB. Visitantes se inscrevem pelo Grupo 2 ou 3.";
+      if (d.grupo !== 1 && typeof d.visitante !== "boolean") return "Responda se você é visitante.";
       if (d.visitante && !txt(d.convidado_por)) return "Conte quem te convidou (ou a pessoa mais próxima de você na igreja).";
       return null;
     }
@@ -71,7 +72,8 @@ function validarEtapa(etapa: string, d: DadosEtapa, atual: Inscricao, cfg: Await
       if (d.sexo !== "M" && d.sexo !== "F") return "Selecione o sexo.";
       if (!d.data_nascimento || !/^\d{4}-\d{2}-\d{2}$/.test(d.data_nascimento)) return "Informe a data de nascimento.";
       const idade = idadeNoAcampamento(d.data_nascimento, cfg)!;
-      if (idade < 11 || idade > 99) return "Confira a data de nascimento.";
+      if (idade < IDADE_MINIMA) return `O acampamento é para quem tem ${IDADE_MINIMA} anos ou mais na data do acampamento.`;
+      if (idade > 99) return "Confira a data de nascimento.";
       if (!cpfValido(d.cpf ?? "")) return "CPF inválido.";
       return null;
     }
@@ -80,7 +82,7 @@ function validarEtapa(etapa: string, d: DadosEtapa, atual: Inscricao, cfg: Await
       return null;
     case "participacao": {
       const idade = idadeNoAcampamento(atual.data_nascimento, cfg)!;
-      const faixas = opcoesFaixa(idade);
+      const faixas = opcoesFaixa(idade, !!atual.visitante);
       if (!faixas.includes(d.faixa as "UPA")) return faixas.length === 1 ? "Com esta idade a participação é pela UPA." : `Selecione: ${faixas.join(" ou ")}.`;
       if (d.faixa === "UMP" && typeof d.gincana !== "boolean") return "Responda sobre as gincanas.";
       if (!["onibus", "proprio"].includes(d.transporte ?? "")) return "Responda se vai de ônibus.";
@@ -102,13 +104,19 @@ function validarEtapa(etapa: string, d: DadosEtapa, atual: Inscricao, cfg: Await
     }
     case "saude1":
       if (typeof d.saude?.plano_saude !== "boolean") return "Responda sobre o plano de saúde.";
+      if (d.saude.plano_saude && !txt(d.saude.plano_nome)) return "Informe o nome do plano de saúde.";
       if (typeof d.saude.tem_alergia !== "boolean") return "Responda sobre alergias.";
       if (d.saude.tem_alergia && !(d.saude.alergias_tipos?.length)) return "Selecione o tipo de alergia.";
       if (d.saude.tem_alergia && !txt(d.saude.alergias_descricao)) return "Descreva a alergia (a quê e qual reação).";
       return null;
     case "saude2":
       if (typeof d.saude?.usa_medicacao !== "boolean") return "Responda sobre medicação contínua.";
-      if (d.saude.usa_medicacao && !d.saude.medicacoes?.some((m) => txt(m.nome))) return "Informe a medicação.";
+      if (d.saude.usa_medicacao) {
+        const meds = d.saude.medicacoes ?? [];
+        if (!meds.length) return "Informe a medicação.";
+        const k = meds.findIndex((m) => !txt(m.nome) || !txt(m.dose) || !txt(m.horario));
+        if (k >= 0) return `Preencha remédio, dose e horário do ${k + 1}º remédio (ou remova a linha).`;
+      }
       return null;
     case "saude3":
       if (typeof d.saude?.autoriza_medicacao_comum !== "boolean") return "Responda sobre medicação de uso comum.";
@@ -135,11 +143,14 @@ export async function salvarEtapa(numero: number, etapa: string, d: DadosEtapa):
   const sql = db();
 
   switch (etapa) {
-    case "grupo":
+    case "grupo": {
+      // Grupo 1 = membros (nunca visitante); nos Grupos 2 e 3 a pessoa responde
+      const visitante = d.grupo === 1 ? false : !!d.visitante;
       await sql`update inscricoes set grupo = ${d.grupo!}, vinculo_grupo2 = ${d.grupo === 2 ? d.vinculo_grupo2! : null},
-        vinculo_nome = ${d.grupo === 2 ? txt(d.vinculo_nome) || null : null}, visitante = ${d.visitante!},
-        convidado_por = ${d.visitante ? txt(d.convidado_por) : null} where id = ${atual.id}`;
+        vinculo_nome = ${d.grupo === 2 ? txt(d.vinculo_nome) || null : null}, visitante = ${visitante},
+        convidado_por = ${visitante ? txt(d.convidado_por) : null} where id = ${atual.id}`;
       break;
+    }
     case "pessoais": {
       const cpf = apenasDigitos(d.cpf!);
       const [dup] = await sql<{ numero: number }[]>`
