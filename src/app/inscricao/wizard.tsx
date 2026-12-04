@@ -8,10 +8,10 @@ import {
   CONDICOES, PARENTESCOS, RESTRICOES, TIPOS_ALERGIA, VINCULOS_GRUPO2,
 } from "@/lib/tipos";
 import {
-  LEMBRETE_DOC_FOTO, formatarData, formatarReais, idadeEm, opcoesFaixa, precisaAutorizacaoViagem, situacaoJanela,
+  IDADE_MINIMA, LEMBRETE_DOC_FOTO, dataBrParaIso, formatarData, formatarReais, idadeEm, opcoesFaixa, precisaAutorizacaoViagem, situacaoJanela,
 } from "@/lib/regras";
 import { textoAutorizacao, textoDeclaracaoFicha, textoPrivacidade } from "@/lib/termos";
-import { Aviso, Campo, Chips, Opcoes, SimNao, mascaraCpf, mascaraTelefone } from "@/components/ui";
+import { Aviso, Campo, Chips, Opcoes, SimNao, mascaraCpf, mascaraData, mascaraTelefone } from "@/components/ui";
 import { concluirInscricao, iniciarInscricao, salvarEtapa } from "./actions";
 import { FluxoViagem } from "@/components/fluxo-viagem";
 
@@ -47,6 +47,7 @@ function inicialDe(i: InscricaoWizard | null) {
     nome: i?.nome ?? "",
     sexo: i?.sexo ?? null,
     data_nascimento: i?.data_nascimento ?? "",
+    nascimento_txt: i?.data_nascimento ? i.data_nascimento.split("-").reverse().join("/") : "",
     cpf: i?.cpf ? mascaraCpf(i.cpf) : "",
     telefone: i?.telefone ? mascaraTelefone(i.telefone) : "",
     faixa: i?.faixa ?? null,
@@ -87,7 +88,9 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
 
   const idade = f.data_nascimento && /^\d{4}-\d{2}-\d{2}$/.test(f.data_nascimento) ? idadeEm(f.data_nascimento, cfg.data_inicio) : null;
   const menor = idade !== null && idade < 18;
-  const faixas = opcoesFaixa(idade);
+  const faixas = opcoesFaixa(idade, f.visitante === true);
+  // com uma única opção a faixa é automática; com várias, vale a escolhida (se ainda for permitida)
+  const faixaEfetiva = faixas.length === 1 ? faixas[0] : f.faixa && faixas.includes(f.faixa) ? f.faixa : null;
   const precisaViagem = precisaAutorizacaoViagem({ data_nascimento: f.data_nascimento || null, transporte: f.transporte }, cfg);
 
   const dadosTermo = useMemo(
@@ -124,11 +127,8 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
           case "pessoais": return { nome: f.nome, sexo: f.sexo, data_nascimento: f.data_nascimento, cpf: f.cpf };
           case "contato": return { telefone: f.telefone };
           case "participacao":
-            if (faixas.length === 1) {
-              setF((o) => ({ ...o, faixa: faixas[0], gincana: null }));
-              return { faixa: faixas[0], gincana: null, transporte: f.transporte };
-            }
-            return { faixa: f.faixa, gincana: f.faixa === "UMP" ? f.gincana : null, transporte: f.transporte };
+            setF((o) => ({ ...o, faixa: faixaEfetiva }));
+            return { faixa: faixaEfetiva, gincana: faixaEfetiva === "UMP" ? f.gincana : null, transporte: f.transporte };
           case "responsavel": return menor
             ? { resp_nome: f.resp_nome, resp_cpf: f.resp_cpf, resp_parentesco: f.resp_parentesco, resp_telefone: f.resp_telefone, resp_email: f.resp_email }
             : { emergencia_nome: f.emergencia_nome, emergencia_telefone: f.emergencia_telefone };
@@ -208,13 +208,13 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
             <Opcoes<number>
               rotulo="A qual grupo você pertence?"
               valor={f.grupo}
-              onChange={(v) => set("grupo", v as 1 | 2 | 3)}
+              onChange={(v) => setF((o) => ({ ...o, grupo: v as 1 | 2 | 3, visitante: v === 1 ? false : o.grupo === 1 ? null : o.visitante }))}
               opcoes={cfg.janelas_grupos.map((j) => {
                 const s = situacaoJanela(j, hoje);
                 const desc = {
-                  1: "Membro comungante ou não comungante da IPBSB, ou Júnior que subiu para a UPA.",
-                  2: "Participante ativo da Juventude, ou irmão(ã), namorado(a) ou noivo(a) de inscrito do Grupo 1.",
-                  3: "Ainda não sou da igreja, mas quero participar!",
+                  1: "Membros comungante da IPBsb, frequentes na juventude(participaram das reunioões pelo menos no ultimo semestre) e pessoas que subiram da UPJ para UPA",
+                  2: "Namorados dos membros comungantes da IPBsb e participantes eventuais",
+                  3: "Visitantes, membros de outras igrejas e demais interessados",
                 }[j.grupo];
                 return {
                   valor: j.grupo,
@@ -248,8 +248,8 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
                 <Aviso>O vínculo do Grupo 2 é conferido pela organização antes da aprovação.</Aviso>
               </>
             )}
-            <SimNao rotulo="Você é visitante?" valor={f.visitante} onChange={(v) => set("visitante", v)} />
-            {f.visitante && (
+            {(f.grupo === 2 || f.grupo === 3) && <SimNao rotulo="Você é visitante?" valor={f.visitante} onChange={(v) => set("visitante", v)} />}
+            {f.grupo !== 1 && f.visitante && (
               <Campo rotulo="Quem te convidou?" valor={f.convidado_por} onChange={(v) => set("convidado_por", v)}
                 dica="Se ninguém convidou, diga quem é a pessoa mais próxima de você na igreja." />
             )}
@@ -261,8 +261,17 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
             <Campo rotulo="Nome completo do acampante" valor={f.nome} onChange={(v) => set("nome", v)} autoComplete="name" />
             <Opcoes<"M" | "F"> rotulo="Sexo" colunas={2} valor={f.sexo} onChange={(v) => set("sexo", v)}
               opcoes={[{ valor: "M", titulo: "Masculino" }, { valor: "F", titulo: "Feminino" }]} />
-            <Campo rotulo="Data de nascimento" tipo="date" valor={f.data_nascimento} onChange={(v) => set("data_nascimento", v)}
-              dica={idade !== null ? `Terá ${idade} anos no acampamento.` : undefined} />
+            <Campo rotulo="Data de nascimento (digite dia, mês e ano)" inputMode="numeric" placeholder="DD/MM/AAAA" max={10}
+              valor={f.nascimento_txt}
+              onChange={(v) => {
+                const txt = mascaraData(v);
+                setF((o) => ({ ...o, nascimento_txt: txt, data_nascimento: dataBrParaIso(txt) }));
+              }}
+              dica={idade !== null
+                ? idade < IDADE_MINIMA
+                  ? `Terá ${idade} anos no acampamento. A idade mínima é ${IDADE_MINIMA} anos.`
+                  : `Terá ${idade} anos no acampamento.`
+                : f.nascimento_txt.length === 10 ? "Data inválida. Confira dia, mês e ano." : "Exemplo: 07/10/2010"} />
             <Campo rotulo="CPF do acampante" inputMode="numeric" valor={f.cpf} onChange={(v) => set("cpf", mascaraCpf(v))} placeholder="000.000.000-00" />
           </>
         )}
@@ -276,7 +285,7 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
         {etapa.chave === "participacao" && (
           <>
             {faixas.length === 1 ? (
-              <Aviso>Com {idade} anos no acampamento, a participação é pela <b>UPA</b>.</Aviso>
+              <Aviso>Com {idade} anos no acampamento, a participação é pela <b>{faixas[0]}</b>.</Aviso>
             ) : (
               <Opcoes<string> rotulo={menor ? "O acampante vai como" : "Você vai como"} colunas={faixas.length === 3 ? 3 : 2} valor={f.faixa}
                 onChange={(v) => set("faixa", v as "UMP")}
@@ -286,7 +295,7 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
                   descricao: fx === "UPA" ? "Adolescentes" : fx === "UMP" ? "Jovens" : "Convidado pela organização",
                 }))} />
             )}
-            {f.faixa === "UMP" && faixas.includes("UMP") && (
+            {faixaEfetiva === "UMP" && (
               <Opcoes<boolean> rotulo="Quer participar das gincanas?" valor={f.gincana} onChange={(v) => set("gincana", v)}
                 opcoes={[
                   { valor: true, titulo: "Sim, sou jovem por dentro" },
@@ -451,9 +460,12 @@ function ListaMedicacoes({ valor, onChange }: { valor: Medicacao[]; onChange: (m
           )}
         </div>
       ))}
-      <button type="button" className="btn-secundario" onClick={() => onChange([...valor, { nome: "", dose: "", horario: "" }])}>
+      <button type="button" className="btn-secundario"
+        disabled={valor.some((m) => !m.nome.trim() || !m.dose.trim() || !m.horario.trim())}
+        onClick={() => onChange([...valor, { nome: "", dose: "", horario: "" }])}>
         + Adicionar remédio
       </button>
+      <p className="text-xs text-slate-500">Remédio, dose e horário são obrigatórios. Se não tiver horário fixo, escreva “se precisar”.</p>
     </div>
   );
 }
