@@ -21,13 +21,17 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
     select * from inscricoes where status = 'confirmada'
       ${verEnviadas ? sql`` : sql`and whatsapp_confirmacao_em is null`} order by pagamento_confirmado_em`;
 
+  const esperas = await sql<Inscricao[]>`
+    select * from inscricoes where status = 'lista_espera'
+      ${verEnviadas ? sql`` : sql`and whatsapp_espera_em is null`} order by enviada_em`;
+
   const bloco = (titulo: string, tipo: TipoMensagem, lista: Inscricao[]) => (
     <section className="space-y-3">
       <h2 className="text-lg font-bold">{titulo} <span className="text-slate-500">({lista.length})</span></h2>
       {lista.length === 0 && <p className="cartao text-sm text-slate-500">Nada pendente aqui.</p>}
       {lista.map((i) => {
         const zap = contatoWhatsApp(i, cfg);
-        const enviadaEm = tipo === "cobranca" ? i.whatsapp_cobranca_em : i.whatsapp_confirmacao_em;
+        const enviadaEm = tipo === "cobranca" ? i.whatsapp_cobranca_em : tipo === "confirmacao" ? i.whatsapp_confirmacao_em : i.whatsapp_espera_em;
         return (
           <details key={i.id} className="cartao group" open={lista.length <= 3}>
             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
@@ -67,6 +71,7 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
       </div>
       {bloco("Cobranças (inscrições aprovadas)", "cobranca", cobrancas)}
       {bloco("Confirmações (pagamento recebido)", "confirmacao", confirmacoes)}
+      {bloco("Avisos de lista de espera", "espera", esperas)}
     </div>
   );
 }

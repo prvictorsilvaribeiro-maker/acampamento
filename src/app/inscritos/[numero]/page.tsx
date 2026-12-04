@@ -78,7 +78,7 @@ export default async function PaginaInscrito(props: PageProps<"/inscritos/[numer
           </div>
           <span className={`rounded-full px-3 py-1 text-sm font-medium ${STATUS_COR[i.status]}`}>{STATUS_LABEL[i.status]}</span>
         </div>
-        {i.status !== "rejeitada" && i.status !== "cancelada" && <Linha status={i.status} atual={i.status} precisaDoc={precisaDoc} />}
+        {!["rejeitada", "cancelada", "lista_espera"].includes(i.status) && <Linha status={i.status} atual={i.status} precisaDoc={precisaDoc} />}
 
         {i.status === "iniciada" && (
           <div className="space-y-2">
@@ -96,6 +96,23 @@ export default async function PaginaInscrito(props: PageProps<"/inscritos/[numer
 
         {i.status === "aguardando_aprovacao" && (
           <Aviso>A organização está analisando a inscrição. Depois da aprovação, ela fala com você pelo WhatsApp para o pagamento.</Aviso>
+        )}
+
+        {i.status === "lista_espera" && (
+          <div className="space-y-3">
+            <Aviso tipo="atencao">
+              <b>Lista de espera.</b> As vagas estão preenchidas no momento. Se abrir uma vaga, a organização entra em contato pelo WhatsApp.
+              As vagas são liberadas conforme a organização dos quartos, não pela ordem de inscrição. Não faça nenhum pagamento antes de ser chamado.
+            </Aviso>
+            {precisaDoc && !docs.some((d) => d.tipo === "autorizacao_viagem" && d.status !== "recusado") && (
+              <details className="rounded-xl border border-slate-200 p-4">
+                <summary className="cursor-pointer text-sm font-semibold">Adiantar a autorização de viagem (opcional)</summary>
+                <div className="mt-3">
+                  <FluxoViagem numero={i.numero} inicial={i.viagem ?? {}} parentesco={i.resp_parentesco ?? ""} />
+                </div>
+              </details>
+            )}
+          </div>
         )}
 
         {i.status === "aguardando_pagamento" && (

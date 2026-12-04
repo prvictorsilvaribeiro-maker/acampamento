@@ -32,8 +32,7 @@ const regras = `1. A ida ao acampamento acontece no primeiro dia do evento. Não
 4. É proibido o uso de bebidas alcoólicas, cigarros e qualquer substância ilícita.
 5. Rapazes e moças ficam em alojamentos separados; não é permitido entrar no alojamento do sexo oposto.
 6. Zele pelo patrimônio do local; danos serão cobrados do responsável.
-7. Siga as orientações dos conselheiros e da organização.
-(Substitua este texto pelas regras oficiais em Gestão > Configuração.)`;
+7. Siga as orientações dos conselheiros e da organização.`;
 
 await sql`
   insert into configuracao (id, nome_evento, local_evento, data_inicio, data_fim, vagas, valor_onibus,

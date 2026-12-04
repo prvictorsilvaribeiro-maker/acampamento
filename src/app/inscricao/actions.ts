@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { getConfig } from "@/lib/config";
+import { getConfig, vagasOcupadas } from "@/lib/config";
 import {
   evidenciaRequisicao, gravarCookieAcesso, inscricaoComAcesso, novoToken,
 } from "@/lib/acesso";
@@ -240,13 +240,18 @@ export async function concluirInscricao(
     autorizacao: { ...assin, hash: await sha256([aut.titulo, ...aut.paragrafos].join("\n")) },
     ficha_medica: { ...assin, hash: await sha256(textoDeclaracaoFicha(i, cfg) + JSON.stringify(i.saude)) },
   };
-  const status: Status = precisaAutorizacaoViagem(i, cfg) ? "aguardando_documentacao" : "aguardando_aprovacao";
+  // Vagas cheias: entra na lista de espera (a organização chama quem couber nos quartos)
+  const status: Status =
+    (await vagasOcupadas()) >= cfg.vagas
+      ? "lista_espera"
+      : precisaAutorizacaoViagem(i, cfg) ? "aguardando_documentacao" : "aguardando_aprovacao";
   const valorOnibus = i.transporte === "onibus" ? cfg.valor_onibus : 0;
   const sql = db();
   await sql`update inscricoes set aceites = ${sql.json(aceites)}, status = ${status}, enviada_em = now(),
     lote = ${lote.lote}, valor_inscricao = ${lote.valor}, valor_onibus = ${valorOnibus}, atualizado_em = now()
     where id = ${i.id}`;
-  await registrarHistorico(i.id, "inscrito", "Formulário enviado", `Lote ${lote.lote} · ${formatarReais(lote.valor)}`);
+  await registrarHistorico(i.id, "inscrito", status === "lista_espera" ? "Formulário enviado (vagas cheias: lista de espera)" : "Formulário enviado",
+    `Lote ${lote.lote} · ${formatarReais(lote.valor)}`);
 
   return { ok: true, status };
 }

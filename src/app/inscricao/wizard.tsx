@@ -82,6 +82,7 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
     return 11;
   })();
   const [passo, setPasso] = useState(etapaInicial);
+  const [statusFinal, setStatusFinal] = useState<string | null>(inicial?.status ?? null);
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((o) => ({ ...o, [k]: v }));
   const setS = (p: Partial<Saude>) => setSaude((o) => ({ ...o, ...p }));
@@ -118,6 +119,7 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
         const r = await concluirInscricao(numero!, { ...aceites, assinante_nome: assinante.nome, assinante_cpf: assinante.cpf });
         if (!r.ok) return setErro(r.erro);
         router.refresh();
+        setStatusFinal(r.status);
         return setPasso(r.status === "aguardando_documentacao" ? 10 : 11);
       }
       if (chave === "viagem") return setPasso(11);
@@ -212,7 +214,7 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
               opcoes={cfg.janelas_grupos.map((j) => {
                 const s = situacaoJanela(j, hoje);
                 const desc = {
-                  1: "Membros comungante da IPBsb, frequentes na juventude(participaram das reunioões pelo menos no ultimo semestre) e pessoas que subiram da UPJ para UPA",
+                  1: "Membros comungantes da IPBsb, frequentes na juventude (participaram das reuniões pelo menos no último semestre) e pessoas que subiram da UPJ para UPA",
                   2: "Namorados dos membros comungantes da IPBsb e participantes eventuais",
                   3: "Visitantes, membros de outras igrejas e demais interessados",
                 }[j.grupo];
@@ -404,9 +406,17 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
 
         {etapa.chave === "fim" && numero && (
           <div className="space-y-4">
-            <Aviso tipo="ok">
-              Tudo certo! A inscrição nº <b>{numero}</b> está com a organização. Anote este número: com ele você acompanha tudo na aba Inscritos.
-            </Aviso>
+            {statusFinal === "lista_espera" ? (
+              <Aviso tipo="atencao">
+                As vagas do acampamento estão preenchidas no momento. A inscrição nº <b>{numero}</b> entrou na <b>lista de espera</b>.
+                Se abrir uma vaga, a organização entra em contato pelo WhatsApp. Anote o número: com ele você acompanha tudo na aba Inscritos.
+                {precisaViagem && " Se quiser adiantar, já pode enviar a autorização de viagem assinada pela aba Inscritos."}
+              </Aviso>
+            ) : (
+              <Aviso tipo="ok">
+                Tudo certo! A inscrição nº <b>{numero}</b> está com a organização. Anote este número: com ele você acompanha tudo na aba Inscritos.
+              </Aviso>
+            )}
             <AvisoPagamento />
             {f.transporte === "onibus" && idade !== null && idade >= 16 && <Aviso>{LEMBRETE_DOC_FOTO}</Aviso>}
             <div className="flex flex-wrap gap-2">

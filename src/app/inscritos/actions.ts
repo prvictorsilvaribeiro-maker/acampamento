@@ -83,7 +83,7 @@ export async function enviarDocumento(formData: FormData): Promise<{ ok: boolean
 
   let observacao: string | null = null;
   if (tipo === "autorizacao_viagem") {
-    if (!["aguardando_documentacao", "aguardando_aprovacao"].includes(i.status))
+    if (!["aguardando_documentacao", "aguardando_aprovacao", "lista_espera"].includes(i.status))
       return { ok: false, mensagem: "Esta inscrição não está aguardando a autorização de viagem." };
     if (mime !== "application/pdf")
       return { ok: false, mensagem: "Envie o PDF assinado baixado do gov.br (foto ou print perde a assinatura digital)." };

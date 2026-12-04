@@ -2,6 +2,7 @@ export type Status =
   | "iniciada"
   | "aguardando_documentacao"
   | "aguardando_aprovacao"
+  | "lista_espera"
   | "aguardando_pagamento"
   | "confirmada"
   | "rejeitada"
@@ -11,6 +12,7 @@ export const STATUS_LABEL: Record<Status, string> = {
   iniciada: "Iniciada",
   aguardando_documentacao: "Aguardando documentação",
   aguardando_aprovacao: "Aguardando aprovação",
+  lista_espera: "Lista de espera",
   aguardando_pagamento: "Aguardando pagamento",
   confirmada: "Confirmada",
   rejeitada: "Não aprovada",
@@ -21,6 +23,7 @@ export const STATUS_COR: Record<Status, string> = {
   iniciada: "bg-slate-100 text-slate-700",
   aguardando_documentacao: "bg-amber-100 text-amber-800",
   aguardando_aprovacao: "bg-sky-100 text-sky-800",
+  lista_espera: "bg-orange-100 text-orange-800",
   aguardando_pagamento: "bg-violet-100 text-violet-800",
   confirmada: "bg-emerald-100 text-emerald-800",
   rejeitada: "bg-rose-100 text-rose-800",
@@ -115,6 +118,7 @@ export type Inscricao = {
   viagem: DadosViagem;
   whatsapp_cobranca_em: string | null;
   whatsapp_confirmacao_em: string | null;
+  whatsapp_espera_em: string | null;
   enviada_em: string | null;
   lote: number | null;
   valor_inscricao: number | null;

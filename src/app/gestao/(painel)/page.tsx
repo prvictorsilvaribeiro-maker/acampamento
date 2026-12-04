@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { getConfig } from "@/lib/config";
+import { STATUS_OCUPAM_VAGA, getConfig } from "@/lib/config";
 import { formatarReais, idadeNoAcampamento, precisaAutorizacaoViagem, valorTotal } from "@/lib/regras";
 import { STATUS_COR, STATUS_LABEL, TRANSPORTE_LABEL, type Inscricao, type Status } from "@/lib/tipos";
 
-type Linha = Inscricao & { quarto_nome: string | null; docs_viagem: number; comprovantes: number; posicao: number | null };
+type Linha = Inscricao & { quarto_nome: string | null; docs_viagem: number; comprovantes: number };
 
 export default async function PainelInscricoes(props: PageProps<"/gestao">) {
   const sp = await props.searchParams;
@@ -23,21 +23,20 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
       coalesce(sum(coalesce(valor_inscricao,0) + coalesce(valor_onibus,0) + valor_ajuste), 0)::float total
     from inscricoes group by status`;
   const por = Object.fromEntries(contagem.map((c) => [c.status, c])) as Partial<Record<Status, { n: number; total: number }>>;
-  const ocupadas = (["aguardando_documentacao", "aguardando_aprovacao", "aguardando_pagamento", "confirmada"] as Status[])
+  const ocupadas = (STATUS_OCUPAM_VAGA as Status[])
     .reduce((s, k) => s + (por[k]?.n ?? 0), 0);
 
   const [{ n: linhasZap }] = await sql<{ n: number }[]>`
     select count(*)::int n from inscricoes
-    where (status = 'aguardando_pagamento' and whatsapp_cobranca_em is null) or (status = 'confirmada' and whatsapp_confirmacao_em is null)`;
+    where (status = 'aguardando_pagamento' and whatsapp_cobranca_em is null) or (status = 'confirmada' and whatsapp_confirmacao_em is null)
+       or (status = 'lista_espera' and whatsapp_espera_em is null)`;
 
   const q = f.q ? `%${f.q.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()}%` : null;
   const qDig = f.q.replace(/\D/g, "");
   const linhas = await sql<Linha[]>`
     select i.*, q.nome quarto_nome,
       (select count(*)::int from documentos d where d.inscricao_id = i.id and d.tipo = 'autorizacao_viagem') docs_viagem,
-      (select count(*)::int from documentos d where d.inscricao_id = i.id and d.tipo = 'comprovante_pagamento') comprovantes,
-      case when i.status in ('iniciada','rejeitada','cancelada') then null else
-        (select count(*)::int from inscricoes x where x.status not in ('iniciada','rejeitada','cancelada') and x.enviada_em <= i.enviada_em) end posicao
+      (select count(*)::int from documentos d where d.inscricao_id = i.id and d.tipo = 'comprovante_pagamento') comprovantes
     from inscricoes i left join quartos q on q.id = i.quarto_id
     where true
       ${f.status ? sql`and i.status = ${f.status}` : f.status === "" ? sql`and i.status <> 'iniciada'` : sql``}
@@ -47,12 +46,14 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
       ${f.transporte ? sql`and i.transporte = ${f.transporte}` : sql``}
       ${q ? sql`and (i.nome_busca like ${q} or i.numero::text = ${f.q} ${qDig.length >= 3 ? sql`or i.cpf like ${"%" + qDig + "%"}` : sql``})` : sql``}
     order by
-      case i.status when 'aguardando_aprovacao' then 0 when 'aguardando_documentacao' then 1 when 'aguardando_pagamento' then 2 else 3 end,
+      case i.status when 'aguardando_aprovacao' then 0 when 'aguardando_documentacao' then 1 when 'aguardando_pagamento' then 2
+        when 'lista_espera' then 3 else 4 end,
       i.enviada_em nulls last, i.numero`;
 
   const cards: { rotulo: string; valor: string; href?: string; destaque?: boolean }[] = [
     { rotulo: "Vagas ocupadas", valor: `${ocupadas} / ${cfg.vagas}` },
     { rotulo: "Para aprovar", valor: String(por.aguardando_aprovacao?.n ?? 0), href: "/gestao?status=aguardando_aprovacao", destaque: !!por.aguardando_aprovacao?.n },
+    { rotulo: "Lista de espera", valor: String(por.lista_espera?.n ?? 0), href: "/gestao/lista-espera" },
     { rotulo: "Aguardando documentação", valor: String(por.aguardando_documentacao?.n ?? 0), href: "/gestao?status=aguardando_documentacao" },
     { rotulo: "Aguardando pagamento", valor: `${por.aguardando_pagamento?.n ?? 0} · ${formatarReais(por.aguardando_pagamento?.total)}`, href: "/gestao?status=aguardando_pagamento" },
     { rotulo: "Confirmadas", valor: `${por.confirmada?.n ?? 0} · ${formatarReais(por.confirmada?.total)}`, href: "/gestao?status=confirmada" },
@@ -72,7 +73,7 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">
         {cards.map((c) => {
           const conteudo = (
             <>
@@ -125,7 +126,6 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
               const pend: string[] = [];
               if (precisaAutorizacaoViagem(i, cfg)) pend.push(i.docs_viagem ? "Viagem enviada" : "Sem autorização de viagem");
               if (i.grupo === 2 && i.status === "aguardando_aprovacao") pend.push("Validar vínculo G2");
-              if (i.posicao && i.posicao > cfg.vagas && i.status !== "confirmada") pend.push(`Lista de espera (${i.posicao - cfg.vagas}º)`);
               if (i.status === "aguardando_pagamento" && !i.whatsapp_cobranca_em) pend.push("Cobrança não enviada");
               if (i.status === "confirmada" && !i.whatsapp_confirmacao_em) pend.push("Confirmação não enviada");
               return (

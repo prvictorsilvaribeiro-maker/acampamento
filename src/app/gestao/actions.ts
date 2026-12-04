@@ -5,13 +5,13 @@ import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
-import { getConfig } from "@/lib/config";
+import { getConfig, vagasOcupadas } from "@/lib/config";
 import { criarSessao, encerrarSessao, exigirOrganizador, registrarHistorico } from "@/lib/auth";
 import { urlBase } from "@/lib/acesso";
 import { botaoEmail, enviarEmail, layoutEmail } from "@/lib/email";
 import { enviarLinkAcesso } from "@/app/inscritos/actions";
 import { tipoArquivo } from "@/lib/assinatura";
-import { formatarReais, idadeNoAcampamento, valorTotal } from "@/lib/regras";
+import { formatarReais, idadeNoAcampamento, precisaAutorizacaoViagem, valorTotal } from "@/lib/regras";
 import type { Inscricao, Janela, Lote } from "@/lib/tipos";
 
 type Msg = { ok: boolean; mensagem: string };
@@ -126,14 +126,74 @@ export async function confirmarPagamento(fd: FormData): Promise<Msg> {
 }
 
 /** Marca (ou desmarca) que a mensagem de WhatsApp foi enviada */
-export async function marcarWhatsapp(id: string, tipo: "cobranca" | "confirmacao", enviado: boolean): Promise<Msg> {
+export async function marcarWhatsapp(id: string, tipo: "cobranca" | "confirmacao" | "espera", enviado: boolean): Promise<Msg> {
   const org = await exigirOrganizador();
   const sql = db();
-  if (tipo === "cobranca") await sql`update inscricoes set whatsapp_cobranca_em = ${enviado ? sql`now()` : null} where id = ${id}`;
-  else await sql`update inscricoes set whatsapp_confirmacao_em = ${enviado ? sql`now()` : null} where id = ${id}`;
-  if (enviado) await registrarHistorico(id, org.email, tipo === "cobranca" ? "Cobrança enviada pelo WhatsApp" : "Confirmação enviada pelo WhatsApp");
+  const quando = enviado ? sql`now()` : null;
+  if (tipo === "cobranca") await sql`update inscricoes set whatsapp_cobranca_em = ${quando} where id = ${id}`;
+  else if (tipo === "confirmacao") await sql`update inscricoes set whatsapp_confirmacao_em = ${quando} where id = ${id}`;
+  else await sql`update inscricoes set whatsapp_espera_em = ${quando} where id = ${id}`;
+  const rotulo = { cobranca: "Cobrança", confirmacao: "Confirmação", espera: "Aviso de lista de espera" }[tipo];
+  if (enviado) await registrarHistorico(id, org.email, `${rotulo} enviado(a) pelo WhatsApp`);
   revalidatePath("/gestao", "layout");
   return { ok: true, mensagem: enviado ? "Marcada como enviada." : "Voltou para pendentes." };
+}
+
+// ---------- lista de espera ----------
+
+/** Manda para a lista de espera (ex.: não há cama no quarto adequado) */
+export async function moverParaListaEspera(id: string): Promise<Msg> {
+  const org = await exigirOrganizador();
+  const i = await carregar(id);
+  if (!["aguardando_documentacao", "aguardando_aprovacao", "aguardando_pagamento"].includes(i.status))
+    return { ok: false, mensagem: "Só inscrições ainda não confirmadas podem ir para a lista de espera." };
+  await db()`update inscricoes set status = 'lista_espera', quarto_id = null, aprovada_em = null, aprovada_por = null,
+    whatsapp_espera_em = null, atualizado_em = now() where id = ${id}`;
+  await registrarHistorico(id, org.email, "Movida para a lista de espera");
+  revalidatePath("/gestao", "layout");
+  return { ok: true, mensagem: "Inscrição na lista de espera. O aviso está na fila do WhatsApp." };
+}
+
+/** Chama alguém da lista de espera (sem ordem obrigatória): aprova e, se informado, já coloca no quarto */
+export async function chamarDaLista(id: string, quartoId: string | null): Promise<Msg> {
+  const org = await exigirOrganizador();
+  const i = await carregar(id);
+  if (i.status !== "lista_espera") return { ok: false, mensagem: "Esta inscrição não está na lista de espera." };
+  const sql = db();
+  const cfg = await getConfig();
+
+  if (quartoId) {
+    const [q] = await sql<{ nome: string; capacidade: number; sexo: string; ocupacao: number }[]>`
+      select q.nome, q.capacidade, q.sexo, (select count(*)::int from inscricoes x where x.quarto_id = q.id) ocupacao
+      from quartos q where q.id = ${quartoId}`;
+    if (!q) return { ok: false, mensagem: "Quarto não encontrado." };
+    if (q.sexo !== i.sexo) return { ok: false, mensagem: "O quarto é de outro sexo." };
+    if (q.ocupacao >= q.capacidade) return { ok: false, mensagem: `O ${q.nome} está lotado.` };
+  }
+
+  // Menor de 16 no ônibus sem autorização enviada: chamado, mas precisa enviar o documento antes da cobrança
+  const [doc] = await sql<{ id: string; status: string }[]>`
+    select id, status from documentos where inscricao_id = ${id} and tipo = 'autorizacao_viagem' and status <> 'recusado'
+    order by criado_em desc limit 1`;
+  const faltaDoc = precisaAutorizacaoViagem(i, cfg) && !doc;
+  if (doc?.status === "pendente") await sql`update documentos set status = 'aprovado' where id = ${doc.id}`;
+
+  const ocupadasAntes = await vagasOcupadas();
+  if (faltaDoc) {
+    await sql`update inscricoes set status = 'aguardando_documentacao', quarto_id = ${quartoId}, atualizado_em = now() where id = ${id}`;
+  } else {
+    await sql`update inscricoes set status = 'aguardando_pagamento', aprovada_em = now(), aprovada_por = ${org.email},
+      quarto_id = ${quartoId}, whatsapp_cobranca_em = null, atualizado_em = now() where id = ${id}`;
+  }
+  await registrarHistorico(id, org.email, "Chamada da lista de espera", faltaDoc ? "Aguardando autorização de viagem" : "Aprovada");
+  revalidatePath("/gestao", "layout");
+  const acima = ocupadasAntes + 1 > cfg.vagas ? ` Atenção: agora são ${ocupadasAntes + 1} vagas ocupadas para ${cfg.vagas} configuradas.` : "";
+  return {
+    ok: true,
+    mensagem: (faltaDoc
+      ? "Chamada! Falta a autorização de viagem (gov.br): avise a família; depois do envio, aprove normalmente."
+      : "Chamada e aprovada! A cobrança está na fila do WhatsApp.") + acima,
+  };
 }
 
 /** O organizador envia por e-mail o link de acesso da inscrição, quando precisar */

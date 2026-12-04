@@ -6,6 +6,7 @@ export default async function PainelLayout({ children }: { children: React.React
   const org = await exigirOrganizador();
   const links = [
     { href: "/gestao", label: "Inscrições" },
+    { href: "/gestao/lista-espera", label: "Lista de espera" },
     { href: "/gestao/whatsapp", label: "WhatsApp" },
     { href: "/gestao/quartos", label: "Quartos" },
     { href: "/gestao/relatorios", label: "Planilhas e impressão" },

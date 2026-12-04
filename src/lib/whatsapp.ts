@@ -4,7 +4,7 @@ import {
   LEMBRETE_DOC_FOTO, apenasDigitos, ehMenor, formatarData, formatarReais, prazoPagamento, precisaDocumentoComFoto, valorTotal,
 } from "./regras";
 
-export type TipoMensagem = "cobranca" | "confirmacao";
+export type TipoMensagem = "cobranca" | "confirmacao" | "espera";
 
 /** Para menores, a conversa é com o responsável; para maiores, com o próprio acampante */
 export function contatoWhatsApp(i: Inscricao, cfg: Configuracao) {
@@ -19,7 +19,17 @@ export function mensagemWhatsApp(tipo: TipoMensagem, i: Inscricao, cfg: Configur
   const quem = menor ? `de ${i.nome}` : "";
   const link = `${urlBase}/inscritos/${i.numero}`;
   const linhas: string[] = [`Olá, ${nome}!`, ""];
-  if (tipo === "cobranca") {
+  if (tipo === "espera") {
+    linhas.push(
+      `Recebemos a inscrição nº ${i.numero} ${quem} no ${cfg.nome_evento}.`.replace(/\s+/g, " "),
+      "",
+      "As vagas estão preenchidas no momento, então a inscrição entrou na lista de espera. Se abrir uma vaga, a gente te chama por aqui.",
+      "",
+      "Não é preciso fazer nenhum pagamento agora.",
+      "",
+      `Acompanhe a inscrição: ${link}`,
+    );
+  } else if (tipo === "cobranca") {
     const prazo = prazoPagamento(i, cfg);
     linhas.push(
       `A inscrição nº ${i.numero} ${quem} no ${cfg.nome_evento} foi aprovada.`.replace(/\s+/g, " "),

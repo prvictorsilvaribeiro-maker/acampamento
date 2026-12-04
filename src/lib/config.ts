@@ -11,10 +11,11 @@ export async function getConfig(): Promise<Configuracao> {
   return c;
 }
 
-/** Vagas ocupadas: inscrições enviadas que não foram rejeitadas/canceladas */
+/** Status que ocupam vaga (a lista de espera não ocupa) */
+export const STATUS_OCUPAM_VAGA = ["aguardando_documentacao", "aguardando_aprovacao", "aguardando_pagamento", "confirmada"];
+
 export async function vagasOcupadas(): Promise<number> {
   const [r] = await db()<{ n: number }[]>`
-    select count(*)::int as n from inscricoes
-    where status not in ('iniciada','rejeitada','cancelada')`;
+    select count(*)::int as n from inscricoes where status = any(${STATUS_OCUPAM_VAGA})`;
   return r.n;
 }

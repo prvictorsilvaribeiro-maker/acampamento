@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ajustarValor, aprovar, atribuirQuarto, avaliarDocumento, cancelar, confirmarPagamento, enviarLinkPorEmail, marcarWhatsapp, reabrirAnalise,
+  ajustarValor, aprovar, atribuirQuarto, avaliarDocumento, cancelar, chamarDaLista, confirmarPagamento, enviarLinkPorEmail, marcarWhatsapp,
+  moverParaListaEspera, reabrirAnalise,
   rejeitar, salvarObservacao,
 } from "@/app/gestao/actions";
 import type { Quarto, Status } from "@/lib/tipos";
@@ -38,12 +39,18 @@ export function Acoes({ id, status, ajuste }: { id: string; status: Status; ajus
         {status === "aguardando_aprovacao" && (
           <button className="btn-primario" disabled={pendente} onClick={() => rodar(() => aprovar(id))}>Aprovar</button>
         )}
+        {status === "lista_espera" && (
+          <button className="btn-primario" disabled={pendente} onClick={() => rodar(() => chamarDaLista(id, null))}>Chamar da lista de espera</button>
+        )}
+        {["aguardando_documentacao", "aguardando_aprovacao", "aguardando_pagamento"].includes(status) && (
+          <button className="btn-secundario" disabled={pendente} onClick={() => rodar(() => moverParaListaEspera(id))}>Mover para lista de espera</button>
+        )}
         {status === "aguardando_pagamento" && (
           <>
             <button className="btn-primario" disabled={pendente} onClick={() => setModo("pagamento")}>Confirmar pagamento</button>
           </>
         )}
-        {["aguardando_aprovacao", "aguardando_documentacao", "aguardando_pagamento", "iniciada"].includes(status) && (
+        {["aguardando_aprovacao", "aguardando_documentacao", "aguardando_pagamento", "lista_espera", "iniciada"].includes(status) && (
           <button className="btn-secundario" disabled={pendente} onClick={() => setModo("rejeitar")}>Rejeitar</button>
         )}
         {["rejeitada", "cancelada", "aguardando_documentacao"].includes(status) && (
@@ -145,7 +152,7 @@ export function Observacao({ id, texto }: { id: string; texto: string }) {
 }
 
 export function MensagemWhatsApp({ id, tipo, titulo, texto, telefone, enviadaEm, compacto }: {
-  id: string; tipo: "cobranca" | "confirmacao"; titulo: string; texto: string; telefone: string; enviadaEm: string | null; compacto?: boolean;
+  id: string; tipo: "cobranca" | "confirmacao" | "espera"; titulo: string; texto: string; telefone: string; enviadaEm: string | null; compacto?: boolean;
 }) {
   const router = useRouter();
   const [v, setV] = useState(texto);
@@ -182,5 +189,33 @@ export function MensagemWhatsApp({ id, tipo, titulo, texto, telefone, enviadaEm,
         {telefone ? `Abre a conversa com +${telefone} sem precisar salvar o contato; é só tocar em enviar.` : "Sem telefone cadastrado."}
       </p>
     </section>
+  );
+}
+
+export function ChamarDaLista({ id, quartos }: { id: string; quartos: { id: string; nome: string; livres: number }[] }) {
+  const router = useRouter();
+  const [msg, setMsg] = useState<Msg>(null);
+  const [pendente, iniciar] = useTransition();
+  const [quarto, setQuarto] = useState("");
+  const chamar = () =>
+    iniciar(async () => {
+      const r = await chamarDaLista(id, quarto || null);
+      setMsg(r);
+      // dá tempo de ler a confirmação antes de a pessoa sair da lista
+      if (r.ok) setTimeout(() => router.refresh(), 3000);
+    });
+  return (
+    <div className="space-y-2">
+      {msg?.ok ? null : (
+        <div className="flex flex-wrap items-center gap-2">
+          <select className="campo w-auto py-2 text-sm" value={quarto} onChange={(e) => setQuarto(e.target.value)}>
+            <option value="">Sem quarto por enquanto</option>
+            {quartos.map((q) => <option key={q.id} value={q.id}>{q.nome} ({q.livres} livre{q.livres === 1 ? "" : "s"})</option>)}
+          </select>
+          <button className="btn-primario py-2" disabled={pendente} onClick={chamar}>{pendente ? "Chamando…" : "Chamar"}</button>
+        </div>
+      )}
+      {msg && <Aviso tipo={msg.ok ? "ok" : "erro"}>{msg.mensagem}</Aviso>}
+    </div>
   );
 }

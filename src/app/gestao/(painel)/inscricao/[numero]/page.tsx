@@ -156,6 +156,10 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
             </dl>
           </section>
           <Acoes id={i.id} status={i.status} ajuste={i.valor_ajuste} />
+          {i.status === "lista_espera" && (
+            <MensagemWhatsApp id={i.id} tipo="espera" titulo="Aviso de lista de espera (WhatsApp)" telefone={zap.telefone}
+              enviadaEm={i.whatsapp_espera_em} texto={mensagemWhatsApp("espera", i, cfg, base)} />
+          )}
           {i.status === "aguardando_pagamento" && (
             <MensagemWhatsApp key={`c-${i.valor_ajuste}`} id={i.id} tipo="cobranca" titulo="Mensagem de cobrança (WhatsApp)" telefone={zap.telefone}
               enviadaEm={i.whatsapp_cobranca_em} texto={mensagemWhatsApp("cobranca", i, cfg, base)} />

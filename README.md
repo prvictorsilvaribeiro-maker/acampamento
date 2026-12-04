@@ -11,7 +11,7 @@ App de inscrições com três abas:
 - **Faixa**: até 16 anos é UPA automaticamente; 17 escolhe UPA ou UMP; 18 escolhe UPA, UMP ou Conselheiro; 19+ escolhe UMP ou Conselheiro. Quem é da UMP responde sobre a gincana.
 - **Vagas**: o número não aparece para o público; quem passa do limite aparece na Gestão como "Lista de espera".
 
-Stack: Next.js 16 + Postgres (Supabase) + Vercel. E-mails pelo Resend (opcional).
+Stack: Next.js 16 + Postgres (Supabase) + Vercel. E-mails pelo Gmail da Juventude com senha de app (opcional).
 
 **Pagamento fica fora do app**: não há PIX nem cobrança dentro dele. A organização manda o PIX pelo WhatsApp e só marca "Confirmar pagamento" no painel.
 
@@ -32,7 +32,8 @@ A etapa de documentação só aparece para menores de 16 anos no ônibus. Rejeit
    npm install
    ADMIN_EMAIL=voce@email.com ADMIN_SENHA='uma-senha-forte' ADMIN_NOME='Victor' npm run seed
    ```
-4. **Vercel**: importe o repositório e cadastre as mesmas variáveis, mais `APP_URL` (o endereço final) e, se quiser e-mails reais, `RESEND_API_KEY` e `EMAIL_REMETENTE`.
+4. **Vercel**: importe o repositório e cadastre as mesmas variáveis, mais `APP_URL` (o endereço final) e, para e-mails reais, `GMAIL_USUARIO` e `GMAIL_SENHA_APP`.
+   (Alternativa sem terminal: rode `db/supabase-setup.sql` no SQL Editor, que cria tabelas, configuração e o primeiro admin.)
 5. Entre em **Gestão → Configuração** e ajuste: datas do acampamento, janelas dos grupos, lotes, vagas e o texto oficial das regras.
 
 Desenvolvimento local: `npm run dev` (com um Postgres local em `DATABASE_URL`, rode `npm run db:setup` para criar as tabelas).
@@ -48,4 +49,4 @@ Desenvolvimento local: `npm run dev` (com um Postgres local em `DATABASE_URL`, r
 
 ## Limites do plano gratuito (para acompanhar)
 
-Supabase free: 500 MB de banco e pausa após 1 semana sem uso (os dados ficam guardados). Resend free: 100 e-mails por dia (o app manda poucos). Vercel Hobby: uso não comercial; como o app não cobra nem processa pagamento, fica dentro do uso pessoal.
+Supabase free: 500 MB de banco e pausa após 1 semana sem uso (os dados ficam guardados). Gmail: cerca de 500 e-mails por dia (o app manda poucos). Vercel Hobby: uso não comercial; como o app não cobra nem processa pagamento, fica dentro do uso pessoal.

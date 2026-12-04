@@ -37,7 +37,7 @@ create table if not exists inscricoes (
   id                     uuid primary key default gen_random_uuid(),
   numero                 int unique not null default nextval('inscricao_numero_seq'),
   status                 text not null default 'iniciada' check (status in
-                           ('iniciada','aguardando_documentacao','aguardando_aprovacao',
+                           ('iniciada','aguardando_documentacao','aguardando_aprovacao','lista_espera',
                             'aguardando_pagamento','confirmada','rejeitada','cancelada')),
   etapa                  int  not null default 0,          -- última etapa do formulário salva
   token_hash             text not null,                    -- sha256 do token de acesso do inscrito
@@ -91,6 +91,7 @@ create table if not exists inscricoes (
   observacoes_gestao     text,
   whatsapp_cobranca_em   timestamptz,                      -- quando a mensagem de cobrança foi aberta no WhatsApp
   whatsapp_confirmacao_em timestamptz,                     -- quando a mensagem de confirmação foi aberta no WhatsApp
+  whatsapp_espera_em     timestamptz,                      -- quando o aviso de lista de espera foi aberto no WhatsApp
 
   criado_em              timestamptz not null default now(),
   atualizado_em          timestamptz not null default now()
