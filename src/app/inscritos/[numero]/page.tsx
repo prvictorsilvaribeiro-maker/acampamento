@@ -4,11 +4,11 @@ import { db } from "@/lib/db";
 import { getConfig } from "@/lib/config";
 import { inscricaoComAcesso } from "@/lib/acesso";
 import {
-  LEMBRETE_DOC_FOTO, emailMascarado, formatarData, formatarDataHora, formatarReais, nomeMascarado, prazoPagamento,
+  emailMascarado, formatarData, formatarDataHora, formatarReais, nomeMascarado, prazoPagamento,
   precisaAutorizacaoViagem, precisaDocumentoComFoto, valorTotal,
 } from "@/lib/regras";
 import { STATUS_COR, STATUS_LABEL, TRANSPORTE_LABEL, type Documento, type Status } from "@/lib/tipos";
-import { Aviso } from "@/components/ui";
+import { Aviso, AvisoDocFoto } from "@/components/ui";
 import { UploadViagem } from "@/components/upload-viagem";
 import { FluxoViagem } from "@/components/fluxo-viagem";
 import { PedirLink } from "./cliente";
@@ -138,7 +138,7 @@ export default async function PaginaInscrito(props: PageProps<"/inscritos/[numer
         )}
 
         {precisaDocumentoComFoto(i, cfg) && !["rejeitada", "cancelada", "iniciada"].includes(i.status) && (
-          <Aviso>{LEMBRETE_DOC_FOTO}</Aviso>
+          <AvisoDocFoto />
         )}
 
         {i.status === "rejeitada" && (

@@ -8,10 +8,10 @@ import {
   CONDICOES, PARENTESCOS, RESTRICOES, TIPOS_ALERGIA, VINCULOS_GRUPO2,
 } from "@/lib/tipos";
 import {
-  IDADE_MINIMA, LEMBRETE_DOC_FOTO, dataBrParaIso, formatarData, formatarReais, idadeEm, opcoesFaixa, precisaAutorizacaoViagem, situacaoJanela,
+  IDADE_MINIMA, dataBrParaIso, formatarData, formatarReais, idadeEm, opcoesFaixa, precisaAutorizacaoViagem, situacaoJanela,
 } from "@/lib/regras";
 import { textoAutorizacao, textoDeclaracaoFicha, textoPrivacidade } from "@/lib/termos";
-import { Aviso, Campo, Chips, Opcoes, SimNao, mascaraCpf, mascaraData, mascaraTelefone } from "@/components/ui";
+import { Aviso, AvisoDocFoto, Campo, Chips, Opcoes, SimNao, mascaraCpf, mascaraData, mascaraTelefone } from "@/components/ui";
 import { concluirInscricao, iniciarInscricao, salvarEtapa } from "./actions";
 import { FluxoViagem } from "@/components/fluxo-viagem";
 
@@ -99,9 +99,9 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
       nome: f.nome, cpf: f.cpf.replace(/\D/g, ""), data_nascimento: f.data_nascimento,
       resp_nome: f.resp_nome, resp_cpf: f.resp_cpf.replace(/\D/g, ""), resp_parentesco: f.resp_parentesco,
       resp_telefone: f.resp_telefone, telefone: f.telefone, transporte: f.transporte,
-      emergencia_nome: f.emergencia_nome, emergencia_telefone: f.emergencia_telefone,
+      emergencia_nome: f.emergencia_nome, emergencia_telefone: f.emergencia_telefone, saude,
     }),
-    [f],
+    [f, saude],
   );
 
   function avancar() {
@@ -214,7 +214,7 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
               opcoes={cfg.janelas_grupos.map((j) => {
                 const s = situacaoJanela(j, hoje);
                 const desc = {
-                  1: "Membros comungantes da IPBsb, frequentes na juventude (participaram das reuniões pelo menos no último semestre) e pessoas que subiram da UPJ para UPA",
+                  1: "Membros comungantes da IPBsB, frequentes na juventude (participação assídua no último semestre conforme avaliação de grupo da organização) e juniores que estão subindo da UPJ para a UPA.",
                   2: "Namorados dos membros comungantes da IPBsb e participantes eventuais",
                   3: "Visitantes, membros de outras igrejas e demais interessados",
                 }[j.grupo];
@@ -314,7 +314,7 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
               </Aviso>
             )}
             {f.transporte === "onibus" && idade !== null && idade >= 16 && (
-              <Aviso>Lembrete: no embarque, leve um <b>documento oficial com foto</b> (RG, CNH ou passaporte).</Aviso>
+              <AvisoDocFoto />
             )}
           </>
         )}
@@ -380,6 +380,13 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
             <SimNao rotulo="Em caso de dor ou febre, a equipe pode dar analgésico/antitérmico de uso comum?"
               valor={saude.autoriza_medicacao_comum} onChange={(v) => setS({ autoriza_medicacao_comum: v })}
               sim="Sim, pode" nao="Não, falem comigo antes" />
+            <SimNao rotulo="Tem alguma restrição para atividades físicas (gincanas, esportes, trilhas, piscina)?"
+              valor={saude.restricao_atividade} onChange={(v) => setS({ restricao_atividade: v })}
+              sim="Sim, tem restrição" nao="Não, pode participar de tudo" />
+            {saude.restricao_atividade && (
+              <Campo rotulo="Qual restrição? (quais atividades evitar e por quê)" valor={saude.restricao_atividade_descricao ?? ""}
+                onChange={(v) => setS({ restricao_atividade_descricao: v })} placeholder="Ex.: não pode correr por causa de cirurgia no joelho" />
+            )}
             <Campo rotulo="Algo mais que a equipe precise saber? (opcional)" valor={saude.observacoes ?? ""} onChange={(v) => setS({ observacoes: v })} />
           </>
         )}
@@ -418,7 +425,7 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
               </Aviso>
             )}
             <AvisoPagamento />
-            {f.transporte === "onibus" && idade !== null && idade >= 16 && <Aviso>{LEMBRETE_DOC_FOTO}</Aviso>}
+            {f.transporte === "onibus" && idade !== null && idade >= 16 && <AvisoDocFoto />}
             <div className="flex flex-wrap gap-2">
               <Link href={`/inscritos/${numero}`} className="btn-primario">Acompanhar inscrição</Link>
               <Link href="/inscricao" onClick={() => router.refresh()} className="btn-secundario">Fazer outra inscrição</Link>
@@ -533,6 +540,7 @@ function Termos(p: {
         </div>
         <ul className="mt-3 space-y-1 text-sm text-slate-700">
           <li>Alergias: <b>{p.saude.tem_alergia ? `${p.saude.alergias_tipos?.join(", ")} — ${p.saude.alergias_descricao}` : "nenhuma"}</b></li>
+          <li>Atividade física: <b>{p.saude.restricao_atividade ? `com restrição — ${p.saude.restricao_atividade_descricao}` : "sem restrição"}</b></li>
           <li>Medicação contínua: <b>{p.saude.usa_medicacao ? p.saude.medicacoes?.map((m) => m.nome).join(", ") : "nenhuma"}</b></li>
         </ul>
         <p className="mt-2 text-sm text-slate-700">{textoDeclaracaoFicha(p.dados, p.cfg)}</p>

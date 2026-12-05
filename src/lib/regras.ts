@@ -63,10 +63,13 @@ export function precisaDocumentoComFoto(
   return idade !== null && idade >= 16 && i.transporte === "onibus";
 }
 
-export const LEMBRETE_DOC_FOTO = "No embarque do ônibus, leve um documento oficial com foto (RG, CNH ou passaporte).";
+/** Versão com *negrito* do WhatsApp */
+export const LEMBRETE_DOC_FOTO = "IMPORTANTE: para o embarque é necessário levar *documento oficial com foto* (RG, CNH ou passaporte).";
+/** Mesma frase sem a marcação do WhatsApp (telas, e-mail e PDF) */
+export const LEMBRETE_DOC_FOTO_TEXTO = LEMBRETE_DOC_FOTO.replace(/\*/g, "");
 
 /** Idade mínima para participar (na data de início do acampamento) */
-export const IDADE_MINIMA = 14;
+export const IDADE_MINIMA = 13;
 
 /** Faixas que a pessoa pode escolher pela idade no acampamento (17 e 18 escolhem entre UPA e UMP).
  *  Visitante não pode ir como conselheiro. */

@@ -144,3 +144,12 @@ export function Aviso({ tipo = "info", children }: { tipo?: "info" | "erro" | "o
   }[tipo];
   return <div className={`rounded-xl border px-4 py-3 text-sm ${cor}`}>{children}</div>;
 }
+
+/** "IMPORTANTE: para o embarque é necessário levar documento oficial com foto (RG, CNH ou passaporte)." */
+export function AvisoDocFoto() {
+  return (
+    <Aviso tipo="atencao">
+      <b>IMPORTANTE:</b> para o embarque é necessário levar <b>documento oficial com foto</b> (RG, CNH ou passaporte).
+    </Aviso>
+  );
+}

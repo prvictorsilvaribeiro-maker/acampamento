@@ -3,16 +3,21 @@
 import type { Configuracao, Inscricao } from "./tipos";
 import { ehMenor, formatarCpf, formatarData } from "./regras";
 
-export const VERSAO_TERMOS = "2027.2";
+export const VERSAO_TERMOS = "2027.3";
 
 type Ins = Pick<
   Inscricao,
   | "nome" | "cpf" | "data_nascimento" | "resp_nome" | "resp_cpf" | "resp_parentesco"
   | "resp_telefone" | "telefone" | "transporte" | "emergencia_nome" | "emergencia_telefone"
->;
+> & { saude?: Inscricao["saude"] };
 type Cfg = Pick<Configuracao, "nome_evento" | "local_evento" | "data_inicio" | "data_fim" | "email_contato">;
 
 const ORG = "Juventude da Igreja Presbiteriana de Brasília (IPBSB)";
+
+function restricaoTexto(i: Ins) {
+  const r = i.saude?.restricao_atividade ? (i.saude.restricao_atividade_descricao ?? "").trim() : "";
+  return r ? `, respeitada a seguinte restrição informada: ${r}` : ", sem restrições informadas";
+}
 
 function artigoFilho(parentesco: string | null) {
   return parentesco === "Mãe" || parentesco === "Pai" ? "meu(minha) filho(a)" : "meu(minha) tutelado(a)";
@@ -39,6 +44,7 @@ export function textoAutorizacao(i: Ins, cfg: Cfg): { titulo: string; paragrafos
         `Eu, ${i.resp_nome}, CPF ${formatarCpf(i.resp_cpf)}, ${i.resp_parentesco?.toLowerCase()} de ${i.nome}, CPF ${formatarCpf(i.cpf)}, nascido(a) em ${formatarData(i.data_nascimento)}, autorizo ${artigoFilho(i.resp_parentesco)} a participar do ${cfg.nome_evento}, promovido pela ${ORG}, no ${cfg.local_evento}, ${periodo}.`,
         `Declaro que li e concordo com as regras do acampamento e que ${artigoFilho(i.resp_parentesco)} deverá cumpri-las. Estou ciente de que o descumprimento grave das regras pode resultar no retorno antecipado, sob minha responsabilidade.`,
         `Autorizo a organização, em caso de urgência ou emergência, a encaminhar ${artigoFilho(i.resp_parentesco)} para atendimento médico e a tomar as providências necessárias, comprometendo-me a ser avisado(a) imediatamente pelo telefone ${i.resp_telefone ?? ""}.`,
+        `Autorizo ${artigoFilho(i.resp_parentesco)} a participar das atividades físicas e recreativas da programação (gincanas, esportes, trilhas e piscina, sob supervisão da organização)${restricaoTexto(i)}.`,
         `Autorizo, sem fins comerciais e sem ônus, o uso da imagem e da voz de ${artigoFilho(i.resp_parentesco)} em fotos e vídeos feitos durante o acampamento, para divulgação nas mídias da Igreja Presbiteriana de Brasília (redes sociais, site e telões).`,
         "Declaro que as informações prestadas nesta inscrição, inclusive na ficha de saúde, são verdadeiras.",
       ],
@@ -50,6 +56,7 @@ export function textoAutorizacao(i: Ins, cfg: Cfg): { titulo: string; paragrafos
       `Eu, ${i.nome}, CPF ${formatarCpf(i.cpf)}, nascido(a) em ${formatarData(i.data_nascimento)}, declaro que participarei do ${cfg.nome_evento}, promovido pela ${ORG}, no ${cfg.local_evento}, ${periodo}.`,
       "Declaro que li e concordo com as regras do acampamento e estou ciente de que o descumprimento grave das regras pode resultar no meu retorno antecipado.",
       `Autorizo a organização, em caso de urgência ou emergência, a me encaminhar para atendimento médico e a avisar meu contato de emergência, ${i.emergencia_nome ?? ""}, pelo telefone ${i.emergencia_telefone ?? ""}.`,
+      `Declaro estar apto(a) a participar das atividades físicas e recreativas da programação (gincanas, esportes, trilhas e piscina)${restricaoTexto(i)}.`,
       "Autorizo, sem fins comerciais e sem ônus, o uso da minha imagem e voz em fotos e vídeos feitos durante o acampamento, para divulgação nas mídias da Igreja Presbiteriana de Brasília (redes sociais, site e telões).",
       "Declaro que as informações prestadas nesta inscrição, inclusive na ficha de saúde, são verdadeiras.",
     ],

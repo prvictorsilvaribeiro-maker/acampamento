@@ -63,6 +63,8 @@ export type Saude = {
   restricoes_alimentares?: string[];
   restricoes_outras?: string;
   autoriza_medicacao_comum?: boolean;
+  restricao_atividade?: boolean;
+  restricao_atividade_descricao?: string;
   observacoes?: string;
 };
 

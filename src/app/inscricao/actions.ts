@@ -120,6 +120,8 @@ function validarEtapa(etapa: string, d: DadosEtapa, atual: Inscricao, cfg: Await
       return null;
     case "saude3":
       if (typeof d.saude?.autoriza_medicacao_comum !== "boolean") return "Responda sobre medicação de uso comum.";
+      if (typeof d.saude.restricao_atividade !== "boolean") return "Responda se há restrição para atividades físicas.";
+      if (d.saude.restricao_atividade && !txt(d.saude.restricao_atividade_descricao)) return "Descreva a restrição para atividades físicas.";
       return null;
   }
   return "Etapa desconhecida.";
@@ -190,6 +192,7 @@ export async function salvarEtapa(numero: number, etapa: string, d: DadosEtapa):
         plano_nome: s.plano_saude === false ? undefined : s.plano_nome ?? atual.saude.plano_nome,
         alergias_tipos: s.tem_alergia === false ? [] : s.alergias_tipos ?? atual.saude.alergias_tipos,
         alergias_descricao: s.tem_alergia === false ? undefined : s.alergias_descricao ?? atual.saude.alergias_descricao,
+        restricao_atividade_descricao: s.restricao_atividade === false ? undefined : s.restricao_atividade_descricao ?? atual.saude.restricao_atividade_descricao,
         medicacoes: s.usa_medicacao === false ? [] : (s.medicacoes ?? atual.saude.medicacoes)?.filter((m) => txt(m.nome)).slice(0, 10),
       };
       await sql`update inscricoes set saude = ${sql.json(limpo)} where id = ${atual.id}`;

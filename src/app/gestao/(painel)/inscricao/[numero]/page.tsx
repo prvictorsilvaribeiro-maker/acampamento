@@ -100,6 +100,7 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
               <Item r="Medicações" v={s.usa_medicacao ? s.medicacoes?.map((m) => `${m.nome} ${m.dose} ${m.horario}`).join("; ") : "Nenhuma"} />
               <Item r="Condições" v={[...(s.condicoes ?? []).filter((c) => c !== "Outra"), s.condicoes_outras].filter(Boolean).join(", ") || "Nenhuma"} />
               <Item r="Alimentação" v={[...(s.restricoes_alimentares ?? []).filter((c) => c !== "Outra"), s.restricoes_outras].filter(Boolean).join(", ") || "Sem restrição"} />
+              <Item r="Atividade física" v={s.restricao_atividade ? <span className="text-rose-700">Restrição: {s.restricao_atividade_descricao}</span> : s.restricao_atividade === false ? "Sem restrição" : ""} />
               <Item r="Medicação comum" v={s.autoriza_medicacao_comum ? "Autorizada" : s.autoriza_medicacao_comum === false ? "NÃO autorizada" : ""} />
               {s.observacoes && <Item r="Observações" v={s.observacoes} />}
             </dl>

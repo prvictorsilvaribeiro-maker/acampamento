@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
     { header: "Nome", key: "nome", width: 30 }, { header: "Idade", key: "idade", width: 7 }, { header: "Quarto", key: "quarto" },
     { header: "Plano de saúde", key: "plano", width: 22 },
     { header: "Alergias", key: "alergias", width: 40 }, { header: "Medicações", key: "med", width: 40 }, { header: "Condições", key: "cond", width: 30 },
-    { header: "Medicação comum", key: "comum", width: 14 }, { header: "Observações", key: "obs", width: 30 },
+    { header: "Medicação comum", key: "comum", width: 14 }, { header: "Restrição atividade física", key: "ativ", width: 30 }, { header: "Observações", key: "obs", width: 30 },
     { header: "Contato emergência", key: "contato", width: 28 }, { header: "Telefone", key: "tel", width: 16 },
   ], linhas.map((i) => {
     const s = i.saude ?? {};
@@ -93,7 +93,7 @@ export async function GET(req: NextRequest) {
       alergias: s.tem_alergia ? `${(s.alergias_tipos ?? []).join(", ")} — ${s.alergias_descricao ?? ""}` : "",
       med: s.usa_medicacao ? (s.medicacoes ?? []).map((m) => `${m.nome} ${m.dose} ${m.horario}`).join("; ") : "",
       cond: [...(s.condicoes ?? []).filter((c) => c !== "Outra"), s.condicoes_outras].filter(Boolean).join(", "),
-      comum: s.autoriza_medicacao_comum ? "Autoriza" : "NÃO", obs: s.observacoes, contato: contato(i).nome, tel: contato(i).tel,
+      comum: s.autoriza_medicacao_comum ? "Autoriza" : "NÃO", ativ: s.restricao_atividade ? s.restricao_atividade_descricao : "", obs: s.observacoes, contato: contato(i).nome, tel: contato(i).tel,
     };
   }));
 

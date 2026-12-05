@@ -5,7 +5,7 @@ import type { Aceite, Configuracao, Inscricao } from "./tipos";
 import { FAIXA_LABEL, TRANSPORTE_LABEL } from "./tipos";
 import {
   cpfMascarado, ehMenor, formatarCpf, formatarData, formatarDataHora, formatarReais,
-  formatarTelefone, idadeNoAcampamento, valorTotal, precisaDocumentoComFoto, LEMBRETE_DOC_FOTO,
+  formatarTelefone, idadeNoAcampamento, valorTotal, precisaDocumentoComFoto, LEMBRETE_DOC_FOTO_TEXTO,
 } from "./regras";
 import { VERSAO_TERMOS, textoAutorizacao, textoDeclaracaoFicha } from "./termos";
 
@@ -187,6 +187,10 @@ export async function pdfFichaMedica(i: Inscricao, cfg: Cfg, url: string) {
       ? "Autoriza analgésico/antitérmico de uso comum, se necessário"
       : "NÃO autoriza medicação sem contato prévio",
   );
+  w.campo(
+    "Atividade física",
+    s.restricao_atividade ? `COM RESTRIÇÃO: ${s.restricao_atividade_descricao ?? ""}` : "Sem restrição informada",
+  );
   if (s.observacoes) w.campo("Observações", s.observacoes);
   w.y -= 6;
   w.texto(textoDeclaracaoFicha(i, cfg), { espaco: 12 });
@@ -268,7 +272,7 @@ export async function pdfRecibo(i: Inscricao, cfg: Cfg) {
   w.campo("Pagamento confirmado", formatarDataHora(i.pagamento_confirmado_em));
   w.y -= 10;
   w.texto(`Saída no dia ${formatarData(cfg.data_inicio)}. Informações: ${cfg.email_contato}.`);
-  if (precisaDocumentoComFoto(i, cfg)) w.texto(LEMBRETE_DOC_FOTO, { negrito: true });
+  if (precisaDocumentoComFoto(i, cfg)) w.texto(LEMBRETE_DOC_FOTO_TEXTO, { negrito: true });
   return doc.save();
 }
 
