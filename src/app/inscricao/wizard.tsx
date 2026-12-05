@@ -90,8 +90,18 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
   const idade = f.data_nascimento && /^\d{4}-\d{2}-\d{2}$/.test(f.data_nascimento) ? idadeEm(f.data_nascimento, cfg.data_inicio) : null;
   const menor = idade !== null && idade < 18;
   const faixas = opcoesFaixa(idade, f.visitante === true);
-  // com uma única opção a faixa é automática; com várias, vale a escolhida (se ainda for permitida)
-  const faixaEfetiva = faixas.length === 1 ? faixas[0] : f.faixa && faixas.includes(f.faixa) ? f.faixa : null;
+  // primeiro pergunta se é conselheiro ou acampante; a faixa (UPA/UMP) só é perguntada se houver mais de uma
+  const podeConselheiro = faixas.includes("CONSELHEIRO");
+  const faixasAcampante = faixas.filter((fx): fx is "UPA" | "UMP" => fx !== "CONSELHEIRO");
+  const [papel, setPapel] = useState<"conselheiro" | "acampante" | null>(
+    inicial?.faixa === "CONSELHEIRO" ? "conselheiro" : inicial?.faixa ? "acampante" : null,
+  );
+  const papelEfetivo = podeConselheiro ? papel : faixas.length ? "acampante" : null;
+  const faixaEfetiva =
+    papelEfetivo === "conselheiro" ? "CONSELHEIRO"
+    : papelEfetivo !== "acampante" ? null
+    : faixasAcampante.length === 1 ? faixasAcampante[0]
+    : f.faixa && f.faixa !== "CONSELHEIRO" && faixasAcampante.includes(f.faixa) ? f.faixa : null;
   const precisaViagem = precisaAutorizacaoViagem({ data_nascimento: f.data_nascimento || null, transporte: f.transporte }, cfg);
 
   const dadosTermo = useMemo(
@@ -214,9 +224,9 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
               opcoes={cfg.janelas_grupos.map((j) => {
                 const s = situacaoJanela(j, hoje);
                 const desc = {
-                  1: "Membros comungantes da IPBsB, frequentes na juventude (participação assídua no último semestre conforme avaliação de grupo da organização) e juniores que estão subindo da UPJ para a UPA.",
-                  2: "Namorados dos membros comungantes da IPBsb e participantes eventuais",
-                  3: "Visitantes, membros de outras igrejas e demais interessados",
+                  1: <>Membros comungantes e não comungantes* da IPBsb; Juniores que subiram para a UPA da IPBsb.<span className="mt-1 block text-xs">* Condição válida apenas para a UPA</span></>,
+                  2: <>Participante ativo* da juventude da IPBsb; irmãos, noivo(a) e namorado(a) de membros comungantes e não comungantes da IPBsb que se inscreveram no grupo 1.<span className="mt-1 block text-xs">* Esta condição será avaliada pela Comissão de Inscrição do Acampamento</span></>,
+                  3: <>Demais interessados</>,
                 }[j.grupo];
                 return {
                   valor: j.grupo,
@@ -286,17 +296,25 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
 
         {etapa.chave === "participacao" && (
           <>
-            {faixas.length === 1 ? (
-              <Aviso>Com {idade} anos no acampamento, a participação é pela <b>{faixas[0]}</b>.</Aviso>
-            ) : (
-              <Opcoes<string> rotulo={menor ? "O acampante vai como" : "Você vai como"} colunas={faixas.length === 3 ? 3 : 2} valor={f.faixa}
-                onChange={(v) => set("faixa", v as "UMP")}
-                opcoes={faixas.map((fx) => ({
-                  valor: fx,
-                  titulo: fx === "CONSELHEIRO" ? "Conselheiro(a)" : fx,
-                  descricao: fx === "UPA" ? "Adolescentes" : fx === "UMP" ? "Jovens" : "Convidado pela organização",
-                }))} />
+            {podeConselheiro && (
+              <Opcoes<string> rotulo="Você é:" colunas={2} valor={papel}
+                onChange={(v) => setPapel(v as "conselheiro" | "acampante")}
+                opcoes={[
+                  { valor: "conselheiro", titulo: "Conselheiro(a)", descricao: "Convidado pela organização" },
+                  { valor: "acampante", titulo: "Acampante" },
+                ]} />
             )}
+            {papelEfetivo === "acampante" && (faixasAcampante.length === 1 ? (
+              <Aviso>Com {idade} anos no acampamento, a participação é pela <b>{faixasAcampante[0]}</b>.</Aviso>
+            ) : (
+              <Opcoes<string> rotulo={menor ? "O acampante vai como" : "Você vai como"} colunas={2} valor={f.faixa}
+                onChange={(v) => set("faixa", v as "UMP")}
+                opcoes={faixasAcampante.map((fx) => ({
+                  valor: fx,
+                  titulo: fx,
+                  descricao: fx === "UPA" ? "Adolescentes" : "Jovens",
+                }))} />
+            ))}
             {faixaEfetiva === "UMP" && (
               <Opcoes<boolean> rotulo="Quer participar das gincanas?" valor={f.gincana} onChange={(v) => set("gincana", v)}
                 opcoes={[
@@ -304,10 +322,11 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
                   { valor: false, titulo: "Vou deixar pra próxima", descricao: "Lembre-se: talvez não tenha volta, hein" },
                 ]} />
             )}
-            <SimNao rotulo={`${menor ? "O acampante vai" : "Você vai"} no ônibus da igreja? (+${formatarReais(cfg.valor_onibus)} ida e volta)`}
+            <SimNao rotulo="Você vai no ônibus da igreja?"
               valor={f.transporte === null ? null : f.transporte === "onibus"}
               onChange={(v) => set("transporte", v ? "onibus" : "proprio")}
-              sim="Sim, vai de ônibus" nao="Não, vai por conta própria" />
+              sim="Sim, vou de ônibus" nao="Não, vou por conta própria" />
+            <p className="-mt-2 text-xs text-slate-500">O ônibus custa {formatarReais(cfg.valor_onibus)} (ida e volta), somado ao valor da inscrição.</p>
             {f.transporte === "onibus" && idade !== null && idade < 16 && (
               <Aviso tipo="atencao">
                 Menor de 16 anos no ônibus sem os pais: depois do envio, o responsável precisa assinar no <b>gov.br</b> a autorização de viagem que o app gera já preenchida.
@@ -382,7 +401,7 @@ export function Wizard({ cfg, hoje, inicial }: { cfg: CfgPublica; hoje: string; 
               sim="Sim, pode" nao="Não, falem comigo antes" />
             <SimNao rotulo="Tem alguma restrição para atividades físicas (gincanas, esportes, trilhas, piscina)?"
               valor={saude.restricao_atividade} onChange={(v) => setS({ restricao_atividade: v })}
-              sim="Sim, tem restrição" nao="Não, pode participar de tudo" />
+              sim="Sim, tenho restrição" nao="Não, posso participar de tudo" />
             {saude.restricao_atividade && (
               <Campo rotulo="Qual restrição? (quais atividades evitar e por quê)" valor={saude.restricao_atividade_descricao ?? ""}
                 onChange={(v) => setS({ restricao_atividade_descricao: v })} placeholder="Ex.: não pode correr por causa de cirurgia no joelho" />

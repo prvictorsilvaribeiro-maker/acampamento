@@ -83,7 +83,9 @@ function validarEtapa(etapa: string, d: DadosEtapa, atual: Inscricao, cfg: Await
     case "participacao": {
       const idade = idadeNoAcampamento(atual.data_nascimento, cfg)!;
       const faixas = opcoesFaixa(idade, !!atual.visitante);
-      if (!faixas.includes(d.faixa as "UPA")) return faixas.length === 1 ? "Com esta idade a participação é pela UPA." : `Selecione: ${faixas.join(" ou ")}.`;
+      if (!faixas.includes(d.faixa as "UPA")) return faixas.length === 1 ? `Com esta idade a participação é pela ${faixas[0]}.`
+        : faixas.includes("CONSELHEIRO") && !d.faixa ? "Responda se você é conselheiro(a) ou acampante."
+        : `Escolha se vai como ${faixas.filter((x) => x !== "CONSELHEIRO").join(" ou ")}.`;
       if (d.faixa === "UMP" && typeof d.gincana !== "boolean") return "Responda sobre as gincanas.";
       if (!["onibus", "proprio"].includes(d.transporte ?? "")) return "Responda se vai de ônibus.";
       return null;
