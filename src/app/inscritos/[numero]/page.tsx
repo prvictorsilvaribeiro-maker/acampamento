@@ -133,7 +133,12 @@ export default async function PaginaInscrito(props: PageProps<"/inscritos/[numer
         {i.status === "confirmada" && (
           <div className="space-y-2">
             <Aviso tipo="ok">Inscrição confirmada! Nos vemos no {cfg.local_evento} em {formatarData(cfg.data_inicio)}.</Aviso>
-            <a className="btn-primario" href={`/api/inscricao/${i.numero}/pdf/recibo`} target="_blank">Comprovante de inscrição (PDF)</a>
+            <div className="flex flex-wrap gap-2">
+              <a className="btn-primario" href={`/api/inscricao/${i.numero}/pdf/recibo`} target="_blank">Comprovante de inscrição (PDF)</a>
+              {cfg.link_grupo_whatsapp && (
+                <a className="btn-secundario" href={cfg.link_grupo_whatsapp} target="_blank" rel="noopener noreferrer">Entrar no grupo do WhatsApp</a>
+              )}
+            </div>
           </div>
         )}
 

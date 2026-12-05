@@ -41,6 +41,8 @@ export function FormConfig({ cfg }: { cfg: Configuracao }) {
           dica="Contados do fim da janela do grupo" />
         <C rotulo="E-mail de contato" nome="email_contato" valor={cfg.email_contato} />
       </div>
+      <C rotulo="Link do grupo do WhatsApp (confirmados)" nome="link_grupo_whatsapp" valor={cfg.link_grupo_whatsapp}
+        dica="Vai na mensagem de confirmação e aparece para o inscrito confirmado. Deixe vazio para não enviar." />
 
       <h3 className="font-semibold">Janelas de inscrição</h3>
       <div className="grid gap-3 sm:grid-cols-3">

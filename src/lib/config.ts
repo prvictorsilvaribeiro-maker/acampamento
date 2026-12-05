@@ -5,7 +5,9 @@ import type { Configuracao } from "./tipos";
 export async function getConfig(): Promise<Configuracao> {
   const [c] = await db()<Configuracao[]>`
     select nome_evento, local_evento, data_inicio, data_fim, vagas, valor_onibus, janelas_grupos,
-           lotes, prazo_pagamento_dias, email_contato, regras_texto
+           lotes, prazo_pagamento_dias, email_contato, regras_texto,
+           -- lido via jsonb para não quebrar antes da migração do link do grupo
+           coalesce(to_jsonb(configuracao)->>'link_grupo_whatsapp', '') as link_grupo_whatsapp
     from configuracao where id = 1`;
   if (!c) throw new Error("Configuração do evento não encontrada. Rode `npm run seed`.");
   return c;

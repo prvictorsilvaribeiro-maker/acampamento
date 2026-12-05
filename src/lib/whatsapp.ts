@@ -51,6 +51,10 @@ export function mensagemWhatsApp(tipo: TipoMensagem, i: Inscricao, cfg: Configur
       "",
       `Comprovante de inscrição: ${urlBase}/api/comprovante/${i.numero}?c=${codigoComprovante}`,
       "",
+      cfg.link_grupo_whatsapp
+        ? `${menor ? `Grupo do WhatsApp do acampamento (repasse para ${i.nome?.split(" ")[0]} entrar)` : "Entre no grupo do WhatsApp do acampamento"}: ${cfg.link_grupo_whatsapp}`
+        : "",
+      "",
       `Acompanhe pelo app, aba Inscritos, com o número ${i.numero}: ${link}`,
     );
   }

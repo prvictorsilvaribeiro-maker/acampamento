@@ -44,6 +44,8 @@ export type Configuracao = {
   lotes: Lote[];
   prazo_pagamento_dias: number;
   email_contato: string;
+  /** Convite do grupo do WhatsApp dos confirmados (vazio = não envia) */
+  link_grupo_whatsapp: string;
   regras_texto: string;
 };
 

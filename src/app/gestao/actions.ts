@@ -334,11 +334,15 @@ export async function salvarConfiguracao(fd: FormData): Promise<Msg> {
   if (janelas.some((j) => !dataOk(j.abertura) || !dataOk(j.fechamento) || j.abertura > j.fechamento))
     return { ok: false, mensagem: "Confira as janelas dos grupos." };
   if (!lotes.length) return { ok: false, mensagem: "Informe pelo menos um lote." };
+  const linkGrupo = g("link_grupo_whatsapp").trim();
+  if (linkGrupo && !/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/.test(linkGrupo))
+    return { ok: false, mensagem: "O link do grupo deve começar com https://chat.whatsapp.com/" };
   await db()`update configuracao set
     nome_evento = ${g("nome_evento")}, local_evento = ${g("local_evento")}, data_inicio = ${g("data_inicio")}, data_fim = ${g("data_fim")},
     vagas = ${Number(g("vagas")) || 200}, valor_onibus = ${Number(g("valor_onibus").replace(",", ".")) || 0},
     janelas_grupos = ${db().json(janelas)}, lotes = ${db().json(lotes)}, prazo_pagamento_dias = ${Number(g("prazo_pagamento_dias")) || 5},
-    email_contato = ${g("email_contato")}, regras_texto = ${String(fd.get("regras_texto") ?? "")}, atualizado_em = now()
+    email_contato = ${g("email_contato")}, regras_texto = ${String(fd.get("regras_texto") ?? "")},
+    link_grupo_whatsapp = ${linkGrupo}, atualizado_em = now()
     where id = 1`;
   await registrarHistorico(null, org.email, "Configuração do evento alterada");
   revalidatePath("/", "layout");
