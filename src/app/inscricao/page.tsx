@@ -1,9 +1,6 @@
-import Link from "next/link";
 import { getConfig } from "@/lib/config";
-import { inscricaoComAcesso, numerosNoNavegador } from "@/lib/acesso";
-import { db } from "@/lib/db";
-import { formatarData, formatarReais, hojeBrasilia, loteVigente, nomeMascarado } from "@/lib/regras";
-import { STATUS_COR, STATUS_LABEL, type Status } from "@/lib/tipos";
+import { inscricaoComAcesso } from "@/lib/acesso";
+import { formatarData, formatarReais, hojeBrasilia, loteVigente } from "@/lib/regras";
 import { Wizard, type InscricaoWizard } from "./wizard";
 
 export default async function PaginaInscricao(props: PageProps<"/inscricao">) {
@@ -12,12 +9,6 @@ export default async function PaginaInscricao(props: PageProps<"/inscricao">) {
   const hoje = hojeBrasilia();
   const numero = Number(sp.n);
   const retomada = numero ? await inscricaoComAcesso(numero) : null;
-
-  const numeros = await numerosNoNavegador();
-  const minhas = numeros.length
-    ? await db()<{ numero: number; nome: string | null; status: Status }[]>`
-        select numero, nome, status from inscricoes where numero = any(${numeros}::int[]) order by numero desc`
-    : [];
 
   const lote = loteVigente(cfg, hoje);
   const publico = {
@@ -65,26 +56,6 @@ export default async function PaginaInscricao(props: PageProps<"/inscricao">) {
           <p className="mt-2 text-slate-500">Ônibus (opcional): {formatarReais(cfg.valor_onibus)} ida e volta</p>
           <p className="mt-1 text-xs text-slate-500">O lote vale pela data de envio da inscrição.</p>
         </div>
-        {minhas.length > 0 && (
-          <div className="cartao text-sm">
-            <h3 className="font-semibold">Neste aparelho</h3>
-            <ul className="mt-2 space-y-2">
-              {minhas.map((m) => (
-                <li key={m.numero}>
-                  <Link
-                    href={m.status === "iniciada" ? `/inscricao?n=${m.numero}` : `/inscritos/${m.numero}`}
-                    className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50"
-                  >
-                    <span>
-                      nº {m.numero} · {nomeMascarado(m.nome) === "—" ? "sem nome" : nomeMascarado(m.nome)}
-                    </span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_COR[m.status]}`}>{STATUS_LABEL[m.status]}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </aside>
     </div>
   );

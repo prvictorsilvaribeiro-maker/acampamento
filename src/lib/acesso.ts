@@ -50,14 +50,6 @@ export async function inscricaoPorIdComAcesso(id: string): Promise<Inscricao | n
   return r ? inscricaoComAcesso(r.numero) : null;
 }
 
-/** Números das inscrições acessíveis neste navegador (para "Minhas inscrições") */
-export async function numerosNoNavegador(): Promise<number[]> {
-  return (await cookies())
-    .getAll()
-    .filter((c) => /^insc_\d+$/.test(c.name))
-    .map((c) => Number(c.name.slice(5)));
-}
-
 export async function evidenciaRequisicao() {
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "desconhecido";
