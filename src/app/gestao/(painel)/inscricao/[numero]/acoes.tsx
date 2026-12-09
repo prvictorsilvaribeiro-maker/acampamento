@@ -9,6 +9,7 @@ import {
 } from "@/app/gestao/actions";
 import type { Quarto, Status } from "@/lib/tipos";
 import { Aviso } from "@/components/ui";
+import { MOTIVO_REJEICAO_PADRAO } from "@/lib/mensagens";
 
 type Msg = { ok: boolean; mensagem: string } | null;
 
@@ -51,7 +52,7 @@ export function Acoes({ id, status, ajuste }: { id: string; status: Status; ajus
           </>
         )}
         {["aguardando_aprovacao", "aguardando_documentacao", "aguardando_pagamento", "lista_espera", "iniciada"].includes(status) && (
-          <button className="btn-secundario" disabled={pendente} onClick={() => setModo("rejeitar")}>Rejeitar</button>
+          <button className="btn-secundario" disabled={pendente} onClick={() => { setModo("rejeitar"); setMotivo(MOTIVO_REJEICAO_PADRAO); }}>Rejeitar</button>
         )}
         {["rejeitada", "cancelada", "aguardando_documentacao"].includes(status) && (
           <button className="btn-secundario" disabled={pendente} onClick={() => rodar(() => reabrirAnalise(id))}>Voltar para análise</button>
@@ -61,13 +62,14 @@ export function Acoes({ id, status, ajuste }: { id: string; status: Status; ajus
         )}
         <button className="btn-secundario" disabled={pendente} onClick={() => rodar(() => enviarLinkPorEmail(id))}>Enviar link por e-mail</button>
         {!["cancelada", "rejeitada"].includes(status) && (
-          <button className="btn-secundario text-rose-700" disabled={pendente} onClick={() => setModo("cancelar")}>Cancelar inscrição</button>
+          <button className="btn-secundario text-rose-700" disabled={pendente} onClick={() => { setModo("cancelar"); setMotivo(""); }}>Cancelar inscrição</button>
         )}
       </div>
 
       {((modo === "rejeitar" && !["rejeitada", "cancelada", "confirmada"].includes(status)) || (modo === "cancelar" && status !== "cancelada")) && (
         <div className="space-y-2">
-          <textarea className="campo h-20 text-sm" placeholder={modo === "rejeitar" ? "Motivo (vai no e-mail ao inscrito)" : "Motivo do cancelamento (interno)"}
+          {modo === "rejeitar" && <p className="text-xs text-slate-500">Mensagem enviada por e-mail ao inscrito (pode editar):</p>}
+          <textarea className={`campo text-sm ${modo === "rejeitar" ? "h-56" : "h-20"}`} placeholder={modo === "rejeitar" ? "Mensagem ao inscrito" : "Motivo do cancelamento (interno)"}
             value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           <button className="btn-perigo" disabled={pendente}
             onClick={() => rodar(() => (modo === "rejeitar" ? rejeitar(id, motivo) : cancelar(id, motivo)))}>

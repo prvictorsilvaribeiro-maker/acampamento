@@ -147,7 +147,10 @@ export default async function PaginaInscrito(props: PageProps<"/inscritos/[numer
         )}
 
         {i.status === "rejeitada" && (
-          <Aviso tipo="erro">A inscrição não foi aprovada.{i.motivo_rejeicao ? ` Motivo: ${i.motivo_rejeicao}` : ""} Dúvidas: {cfg.email_contato}.</Aviso>
+          <Aviso tipo="erro">
+            {i.motivo_rejeicao ? <span className="whitespace-pre-line">{i.motivo_rejeicao}</span> : "A inscrição não foi aprovada."}
+            <span className="mt-2 block">Dúvidas: {cfg.email_contato}.</span>
+          </Aviso>
         )}
         {i.status === "cancelada" && <Aviso>Esta inscrição foi cancelada. Dúvidas: {cfg.email_contato}.</Aviso>}
       </div>

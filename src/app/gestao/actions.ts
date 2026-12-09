@@ -41,6 +41,10 @@ async function carregar(id: string) {
   return i;
 }
 
+function escaparHtml(t: string) {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 function destinatarios(i: Inscricao) {
   return [i.email, i.resp_email].filter((e, k, a): e is string => !!e && a.indexOf(e) === k);
 }
@@ -68,15 +72,17 @@ export async function aprovar(id: string): Promise<Msg> {
 export async function rejeitar(id: string, motivo: string): Promise<Msg> {
   const org = await exigirOrganizador();
   const i = await carregar(id);
-  if (!motivo.trim()) return { ok: false, mensagem: "Informe o motivo." };
+  if (!motivo.trim()) return { ok: false, mensagem: "Escreva a mensagem ao inscrito." };
   if (["confirmada", "cancelada", "rejeitada"].includes(i.status)) return { ok: false, mensagem: "Não é possível rejeitar esta inscrição." };
   await db()`update inscricoes set status = 'rejeitada', motivo_rejeicao = ${motivo.trim()}, atualizado_em = now() where id = ${id}`;
   await registrarHistorico(id, org.email, "Inscrição rejeitada", motivo);
   const cfg = await getConfig();
   for (const para of destinatarios(i))
-    await enviarEmail(para, `Inscrição nº ${i.numero} não aprovada`, layoutEmail(
-      "Sua inscrição não foi aprovada",
-      `<p>Motivo: ${motivo.trim()}</p><p>Dúvidas: ${cfg.email_contato}</p>`,
+    await enviarEmail(para, `Sobre a inscrição nº ${i.numero} — ${cfg.nome_evento}`, layoutEmail(
+      "Sobre a sua inscrição",
+      `${i.nome ? `<p>Olá! Escrevemos sobre a inscrição de <b>${escaparHtml(i.nome)}</b>.</p>` : ""}` +
+        motivo.trim().split(/\n+/).map((l) => `<p>${escaparHtml(l)}</p>`).join("") +
+        `<p>Dúvidas: ${escaparHtml(cfg.email_contato)}</p>`,
     ));
   revalidatePath("/gestao", "layout");
   return { ok: true, mensagem: "Inscrição rejeitada e inscrito avisado." };
