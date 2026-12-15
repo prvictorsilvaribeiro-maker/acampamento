@@ -46,6 +46,8 @@ export type Configuracao = {
   email_contato: string;
   /** Convite do grupo do WhatsApp dos confirmados (vazio = não envia) */
   link_grupo_whatsapp: string;
+  /** Modelos de mensagem editados na Gestão (vazio = usa o padrão) */
+  mensagens: Partial<Record<"espera" | "cobranca" | "confirmacao" | "rejeicao", string>>;
   regras_texto: string;
 };
 

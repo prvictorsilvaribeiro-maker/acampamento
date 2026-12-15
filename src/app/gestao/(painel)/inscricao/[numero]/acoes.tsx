@@ -9,7 +9,6 @@ import {
 } from "@/app/gestao/actions";
 import type { Quarto, Status } from "@/lib/tipos";
 import { Aviso } from "@/components/ui";
-import { MOTIVO_REJEICAO_PADRAO } from "@/lib/mensagens";
 
 type Msg = { ok: boolean; mensagem: string } | null;
 
@@ -26,7 +25,7 @@ function useAcao() {
   return { msg, pendente, rodar };
 }
 
-export function Acoes({ id, status, ajuste }: { id: string; status: Status; ajuste: number }) {
+export function Acoes({ id, status, ajuste, textoRejeicao }: { id: string; status: Status; ajuste: number; textoRejeicao: string }) {
   const { msg, pendente, rodar } = useAcao();
   const [motivo, setMotivo] = useState("");
   const [modo, setModo] = useState<"" | "rejeitar" | "cancelar" | "ajuste" | "pagamento">("");
@@ -52,7 +51,7 @@ export function Acoes({ id, status, ajuste }: { id: string; status: Status; ajus
           </>
         )}
         {["aguardando_aprovacao", "aguardando_documentacao", "aguardando_pagamento", "lista_espera", "iniciada"].includes(status) && (
-          <button className="btn-secundario" disabled={pendente} onClick={() => { setModo("rejeitar"); setMotivo(MOTIVO_REJEICAO_PADRAO); }}>Rejeitar</button>
+          <button className="btn-secundario" disabled={pendente} onClick={() => { setModo("rejeitar"); setMotivo(textoRejeicao); }}>Rejeitar</button>
         )}
         {["rejeitada", "cancelada", "aguardando_documentacao"].includes(status) && (
           <button className="btn-secundario" disabled={pendente} onClick={() => rodar(() => reabrirAnalise(id))}>Voltar para análise</button>

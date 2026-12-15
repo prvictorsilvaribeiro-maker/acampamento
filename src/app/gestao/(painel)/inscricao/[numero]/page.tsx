@@ -11,6 +11,7 @@ import {
 } from "@/lib/tipos";
 import { Acoes, AvaliarDocumento, MensagemWhatsApp, Observacao, SeletorQuarto } from "./acoes";
 import { contatoWhatsApp, mensagemWhatsApp } from "@/lib/whatsapp";
+import { modeloDe } from "@/lib/mensagens";
 import { urlBase } from "@/lib/acesso";
 import { codigoComprovante } from "@/lib/codigo";
 
@@ -156,7 +157,7 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
               {i.pagamento_confirmado_em && <Item r="Pago em" v={`${formatarDataHora(i.pagamento_confirmado_em)} (${i.pagamento_confirmado_por})`} />}
             </dl>
           </section>
-          <Acoes id={i.id} status={i.status} ajuste={i.valor_ajuste} />
+          <Acoes id={i.id} status={i.status} ajuste={i.valor_ajuste} textoRejeicao={modeloDe("rejeicao", cfg.mensagens)} />
           {i.status === "lista_espera" && (
             <MensagemWhatsApp id={i.id} tipo="espera" titulo="Aviso de lista de espera (WhatsApp)" telefone={zap.telefone}
               enviadaEm={i.whatsapp_espera_em} texto={mensagemWhatsApp("espera", i, cfg, base)} />

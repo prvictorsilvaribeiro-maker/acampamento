@@ -13,6 +13,7 @@ import { enviarLinkAcesso } from "@/app/inscritos/actions";
 import { tipoArquivo } from "@/lib/assinatura";
 import { formatarReais, idadeNoAcampamento, precisaAutorizacaoViagem, valorTotal } from "@/lib/regras";
 import type { Inscricao, Janela, Lote } from "@/lib/tipos";
+import { MODELOS_PADRAO, TITULOS_MODELO, type TipoModelo } from "@/lib/mensagens";
 
 type Msg = { ok: boolean; mensagem: string };
 
@@ -388,4 +389,22 @@ export async function apagarDadosSaude(): Promise<Msg> {
   await sql`delete from documentos where tipo = 'autorizacao_viagem'`;
   await registrarHistorico(null, org.email, "Dados de saúde e autorizações apagados (LGPD)");
   return { ok: true, mensagem: "Fichas de saúde e autorizações de viagem apagadas." };
+}
+
+// ---------- modelos de mensagem (admin) ----------
+
+export async function salvarModeloMensagem(tipo: TipoModelo, texto: string): Promise<Msg> {
+  const org = await exigirOrganizador("admin");
+  if (!(tipo in MODELOS_PADRAO)) return { ok: false, mensagem: "Tipo de mensagem inválido." };
+  const t = (texto ?? "").replace(/\r/g, "").trim();
+  if (t.length > 4000) return { ok: false, mensagem: "Mensagem muito longa (máx. 4.000 caracteres)." };
+  const padrao = !t || t === MODELOS_PADRAO[tipo].trim();
+  const sql = db();
+  const [col] = await sql`select 1 from information_schema.columns where table_name = 'configuracao' and column_name = 'mensagens'`;
+  if (!col) return { ok: false, mensagem: "Falta rodar no Supabase o SQL db/migracao-mensagens.sql." };
+  if (padrao) await sql`update configuracao set mensagens = coalesce(mensagens, '{}'::jsonb) - ${tipo}, atualizado_em = now() where id = 1`;
+  else await sql`update configuracao set mensagens = coalesce(mensagens, '{}'::jsonb) || jsonb_build_object(${tipo}::text, ${t}::text), atualizado_em = now() where id = 1`;
+  await registrarHistorico(null, org.email, padrao ? `Mensagem "${TITULOS_MODELO[tipo].titulo}" voltou ao padrão` : `Mensagem "${TITULOS_MODELO[tipo].titulo}" alterada`);
+  revalidatePath("/gestao", "layout");
+  return { ok: true, mensagem: padrao ? "Mensagem padrão restaurada." : "Mensagem salva." };
 }

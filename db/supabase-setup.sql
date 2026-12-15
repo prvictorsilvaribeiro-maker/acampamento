@@ -26,6 +26,7 @@ create table if not exists configuracao (
   email_contato         text not null default 'juvipbsb@gmail.com',
   regras_texto          text not null default '',
   link_grupo_whatsapp   text not null default '',
+  mensagens             jsonb not null default '{}',
   atualizado_em         timestamptz not null default now()
 );
 

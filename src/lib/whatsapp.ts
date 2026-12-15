@@ -1,8 +1,10 @@
 // Mensagens prontas para a organização enviar pelo WhatsApp (o app não cobra nem processa pagamento).
+// O texto vem dos modelos editáveis em Gestão → Mensagens (src/lib/mensagens.ts).
 import type { Configuracao, Inscricao } from "./tipos";
 import {
   LEMBRETE_DOC_FOTO, apenasDigitos, ehMenor, formatarData, formatarReais, prazoPagamento, precisaDocumentoComFoto, valorTotal,
 } from "./regras";
+import { modeloDe, preencherModelo } from "./mensagens";
 
 export type TipoMensagem = "cobranca" | "confirmacao" | "espera";
 
@@ -14,49 +16,32 @@ export function contatoWhatsApp(i: Inscricao, cfg: Configuracao) {
   return { telefone: tel ? `55${tel}` : "", nome, menor };
 }
 
-export function mensagemWhatsApp(tipo: TipoMensagem, i: Inscricao, cfg: Configuracao, urlBase: string, codigoComprovante = "") {
+export function variaveisMensagem(i: Inscricao, cfg: Configuracao, urlBase: string, codigoComprovante = ""): Record<string, string> {
   const { nome, menor } = contatoWhatsApp(i, cfg);
-  const quem = menor ? `de ${i.nome}` : "";
-  const link = `${urlBase}/inscritos/${i.numero}`;
-  const linhas: string[] = [`Olá, ${nome}!`, ""];
-  if (tipo === "espera") {
-    linhas.push(
-      `Recebemos a inscrição nº ${i.numero} ${quem} no ${cfg.nome_evento}.`.replace(/\s+/g, " "),
-      "",
-      "As vagas estão preenchidas no momento, então a inscrição entrou na lista de espera. Se abrir uma vaga, a gente te chama por aqui.",
-      "",
-      "Não é preciso fazer nenhum pagamento agora.",
-      "",
-      `Acompanhe a inscrição: ${link}`,
-    );
-  } else if (tipo === "cobranca") {
-    const prazo = prazoPagamento(i, cfg);
-    linhas.push(
-      `A inscrição nº ${i.numero} ${quem} no ${cfg.nome_evento} foi aprovada.`.replace(/\s+/g, " "),
-      "",
-      `Valor total: ${formatarReais(valorTotal(i))}` +
-        (i.valor_onibus ? ` (inscrição ${formatarReais(i.valor_inscricao)} + ônibus ${formatarReais(i.valor_onibus)}${i.valor_ajuste ? ` + ajuste ${formatarReais(i.valor_ajuste)}` : ""})` : ""),
-      prazo ? `Prazo para pagamento: ${formatarData(prazo)}` : "",
-      "",
-      "Vou te enviar os dados do PIX logo abaixo. Depois de pagar, mande o comprovante aqui mesmo.",
-      "",
-      `Acompanhe a inscrição: ${link}`,
-    );
-  } else {
-    linhas.push(
-      `Pagamento recebido! A inscrição nº ${i.numero} ${quem} no ${cfg.nome_evento} está confirmada.`.replace(/\s+/g, " "),
-      "",
-      `Saída: ${formatarData(cfg.data_inicio)} · Retorno: ${formatarData(cfg.data_fim)} · Local: ${cfg.local_evento}`,
-      precisaDocumentoComFoto(i, cfg) ? LEMBRETE_DOC_FOTO : "",
-      "",
-      `Comprovante de inscrição: ${urlBase}/api/comprovante/${i.numero}?c=${codigoComprovante}`,
-      "",
-      cfg.link_grupo_whatsapp
-        ? `${menor ? `Grupo do WhatsApp do acampamento (repasse para ${i.nome?.split(" ")[0]} entrar)` : "Entre no grupo do WhatsApp do acampamento"}: ${cfg.link_grupo_whatsapp}`
-        : "",
-      "",
-      `Acompanhe pelo app, aba Inscritos, com o número ${i.numero}: ${link}`,
-    );
-  }
-  return linhas.filter((l, k, a) => !(l === "" && a[k - 1] === "")).join("\n").trim();
+  const prazo = prazoPagamento(i, cfg);
+  return {
+    nome,
+    acampante: i.nome ?? "",
+    inscricao: menor && i.nome ? `nº ${i.numero} de ${i.nome}` : `nº ${i.numero}`,
+    numero: String(i.numero),
+    evento: cfg.nome_evento,
+    valor_total: formatarReais(valorTotal(i)),
+    detalhe_valor: i.valor_onibus
+      ? `(inscrição ${formatarReais(i.valor_inscricao)} + ônibus ${formatarReais(i.valor_onibus)}${i.valor_ajuste ? ` + ajuste ${formatarReais(i.valor_ajuste)}` : ""})`
+      : "",
+    prazo: prazo ? formatarData(prazo) : "",
+    data_saida: formatarData(cfg.data_inicio),
+    data_retorno: formatarData(cfg.data_fim),
+    local: cfg.local_evento,
+    lembrete_documento: precisaDocumentoComFoto(i, cfg) ? LEMBRETE_DOC_FOTO : "",
+    link_comprovante: `${urlBase}/api/comprovante/${i.numero}?c=${codigoComprovante}`,
+    link_grupo: cfg.link_grupo_whatsapp ?? "",
+    repasse: menor && i.nome ? ` (repasse para ${i.nome.split(" ")[0]} entrar)` : "",
+    link_inscricao: `${urlBase}/inscritos/${i.numero}`,
+    email_contato: cfg.email_contato,
+  };
+}
+
+export function mensagemWhatsApp(tipo: TipoMensagem, i: Inscricao, cfg: Configuracao, urlBase: string, codigoComprovante = "") {
+  return preencherModelo(modeloDe(tipo, cfg.mensagens), variaveisMensagem(i, cfg, urlBase, codigoComprovante));
 }
