@@ -1,7 +1,7 @@
 import { exigirOrganizador } from "@/lib/auth";
 import { getConfig } from "@/lib/config";
 import { urlBase } from "@/lib/acesso";
-import { formatarData, formatarReais, LEMBRETE_DOC_FOTO } from "@/lib/regras";
+import { formatarData, formatarReais, LEMBRETE_DOC_FOTO, prazoPagamento } from "@/lib/regras";
 import { MODELOS_PADRAO, TITULOS_MODELO, VARIAVEIS, modeloDe, type TipoModelo } from "@/lib/mensagens";
 import { EditorModelo } from "./cliente";
 
@@ -18,7 +18,7 @@ export default async function Mensagens() {
     evento: cfg.nome_evento,
     valor_total: formatarReais(500),
     detalhe_valor: `(inscrição ${formatarReais(450)} + ônibus ${formatarReais(50)})`,
-    prazo: formatarData(cfg.data_inicio),
+    prazo: formatarData(prazoPagamento({ whatsapp_cobranca_em: null }, cfg)),
     data_saida: formatarData(cfg.data_inicio),
     data_retorno: formatarData(cfg.data_fim),
     local: cfg.local_evento,

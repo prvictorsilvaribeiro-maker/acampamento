@@ -37,8 +37,8 @@ export function FormConfig({ cfg }: { cfg: Configuracao }) {
         <C rotulo="Fim" nome="data_fim" tipo="date" valor={cfg.data_fim} />
         <C rotulo="Vagas" nome="vagas" tipo="number" valor={cfg.vagas} />
         <C rotulo="Ônibus ida e volta (R$)" nome="valor_onibus" tipo="number" valor={cfg.valor_onibus} />
-        <C rotulo="Prazo de pagamento (dias)" nome="prazo_pagamento_dias" tipo="number" valor={cfg.prazo_pagamento_dias}
-          dica="Contados do fim da janela do grupo" />
+        <C rotulo="Prazo de pagamento (dias após o envio da cobrança)" nome="prazo_pagamento_dias" tipo="number" valor={cfg.prazo_pagamento_dias}
+          dica="Ex.: 5 → cobrança enviada em 16/12 vence em 21/12" />
         <C rotulo="E-mail de contato" nome="email_contato" valor={cfg.email_contato} />
       </div>
       <C rotulo="Link do grupo do WhatsApp (confirmados)" nome="link_grupo_whatsapp" valor={cfg.link_grupo_whatsapp}

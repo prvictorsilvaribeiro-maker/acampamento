@@ -112,13 +112,16 @@ export function valorTotal(i: Pick<Inscricao, "valor_inscricao" | "valor_onibus"
 }
 
 /** Prazo de pagamento: N dias após o fechamento da janela do grupo (ou após a aprovação, o que for maior) */
-export function prazoPagamento(i: Pick<Inscricao, "grupo" | "aprovada_em">, cfg: Configuracao): string | null {
-  const j = cfg.janelas_grupos.find((x) => x.grupo === i.grupo);
-  const base = [j?.fechamento, i.aprovada_em ? hojeBrasilia(new Date(i.aprovada_em)) : undefined]
-    .filter(Boolean)
-    .sort()
-    .pop();
-  if (!base) return null;
+/**
+ * Prazo de pagamento: N dias (Configuração) a partir do envio da cobrança pelo WhatsApp.
+ * Antes do envio, conta a partir de hoje (é a data que sai na mensagem); `somenteEnviada`
+ * devolve null enquanto a cobrança não foi enviada.
+ */
+export function prazoPagamento(
+  i: Pick<Inscricao, "whatsapp_cobranca_em">, cfg: Configuracao, somenteEnviada = false,
+): string | null {
+  if (somenteEnviada && !i.whatsapp_cobranca_em) return null;
+  const base = hojeBrasilia(i.whatsapp_cobranca_em ? new Date(i.whatsapp_cobranca_em) : new Date());
   const d = new Date(`${base}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + cfg.prazo_pagamento_dias);
   return d.toISOString().slice(0, 10);

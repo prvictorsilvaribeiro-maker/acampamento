@@ -65,7 +65,7 @@ export default async function PaginaInscrito(props: PageProps<"/inscritos/[numer
     select id, tipo, nome_arquivo, status, observacao, criado_em from documentos where inscricao_id = ${i.id} order by criado_em desc`;
   const precisaDoc = precisaAutorizacaoViagem(i, cfg);
   const total = valorTotal(i);
-  const prazo = prazoPagamento(i, cfg);
+  const prazo = prazoPagamento(i, cfg, true);
   const viagemDocs = docs.filter((d) => d.tipo === "autorizacao_viagem");
 
   return (
