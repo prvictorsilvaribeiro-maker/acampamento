@@ -57,7 +57,12 @@ export async function evidenciaRequisicao() {
 }
 
 export async function urlBase() {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  const env = process.env.APP_URL?.trim();
+  if (env) {
+    // sem "https://" o WhatsApp não transforma o endereço em link clicável
+    const comProtocolo = /^https?:\/\//i.test(env) ? env : `${env.startsWith("localhost") ? "http" : "https"}://${env}`;
+    return comProtocolo.replace(/\/+$/, "");
+  }
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
