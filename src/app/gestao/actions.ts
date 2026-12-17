@@ -14,6 +14,7 @@ import { tipoArquivo } from "@/lib/assinatura";
 import { formatarReais, idadeNoAcampamento, precisaAutorizacaoViagem, valorTotal } from "@/lib/regras";
 import type { Inscricao, Janela, Lote } from "@/lib/tipos";
 import { MODELOS_PADRAO, TITULOS_MODELO, type TipoModelo } from "@/lib/mensagens";
+import { lerComprovante } from "@/lib/leitura-comprovante";
 
 type Msg = { ok: boolean; mensagem: string };
 
@@ -443,4 +444,77 @@ export async function salvarModeloMensagem(tipo: TipoModelo, texto: string): Pro
   await registrarHistorico(null, org.email, padrao ? `Mensagem "${TITULOS_MODELO[tipo].titulo}" voltou ao padrão` : `Mensagem "${TITULOS_MODELO[tipo].titulo}" alterada`);
   revalidatePath("/gestao", "layout");
   return { ok: true, mensagem: padrao ? "Mensagem padrão restaurada." : "Mensagem salva." };
+}
+
+// ---------- pagamentos (parcelas) ----------
+
+async function salvarComprovante(id: string, arquivo: File, autor: string): Promise<{ docId: string } | { erro: string }> {
+  if (arquivo.size > 4 * 1024 * 1024) return { erro: "Comprovante maior que 4 MB." };
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  const mime = tipoArquivo(bytes);
+  if (!mime) return { erro: "Envie PDF, JPG ou PNG." };
+  const [d] = await db()<{ id: string }[]>`
+    insert into documentos (inscricao_id, tipo, nome_arquivo, mime, tamanho, conteudo, sha256, enviado_por, status)
+    values (${id}, 'comprovante_pagamento', ${arquivo.name.slice(0, 120)}, ${mime}, ${bytes.length}, ${Buffer.from(bytes)},
+            ${createHash("sha256").update(bytes).digest("hex")}, ${autor}, 'aprovado')
+    returning id`;
+  return { docId: d.id };
+}
+
+/** Lê valor e data de um comprovante em PDF para pré-preencher o formulário */
+export async function lerValorComprovante(fd: FormData): Promise<{ valor: number | null; data: string | null }> {
+  await exigirOrganizador();
+  const arquivo = fd.get("arquivo");
+  if (!(arquivo instanceof File) || arquivo.size === 0 || arquivo.size > 4 * 1024 * 1024) return { valor: null, data: null };
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  if (tipoArquivo(bytes) !== "application/pdf") return { valor: null, data: null };
+  return lerComprovante(bytes);
+}
+
+export async function registrarPagamento(fd: FormData): Promise<Msg> {
+  const org = await exigirOrganizador();
+  const id = String(fd.get("id"));
+  const i = await carregar(id);
+  if (!["aguardando_pagamento", "confirmada"].includes(i.status))
+    return { ok: false, mensagem: "Só dá para registrar pagamento de inscrição aprovada ou confirmada." };
+  const valor = Math.round(Number(String(fd.get("valor") ?? "").replace(/\./g, "").replace(",", ".")) * 100) / 100;
+  if (!(valor > 0)) return { ok: false, mensagem: "Informe o valor pago." };
+  const data = String(fd.get("data") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return { ok: false, mensagem: "Informe a data do pagamento." };
+  const obs = String(fd.get("observacao") ?? "").trim().slice(0, 300) || null;
+  let docId: string | null = null;
+  const arquivo = fd.get("arquivo");
+  if (arquivo instanceof File && arquivo.size > 0) {
+    const r = await salvarComprovante(id, arquivo, org.email);
+    if ("erro" in r) return { ok: false, mensagem: r.erro };
+    docId = r.docId;
+  }
+  const sql = db();
+  await sql`insert into pagamentos (inscricao_id, valor, pago_em, documento_id, observacao, registrado_por)
+    values (${id}, ${valor}, ${data}, ${docId}, ${obs}, ${org.email})`;
+  const [{ pago }] = await sql<{ pago: number }[]>`select coalesce(sum(valor), 0)::float pago from pagamentos where inscricao_id = ${id}`;
+  const total = valorTotal(i);
+  await registrarHistorico(id, org.email, "Pagamento registrado", `${formatarReais(valor)} · total pago ${formatarReais(pago)} de ${formatarReais(total)}`);
+  revalidatePath("/gestao", "layout");
+  const falta = total - pago;
+  return {
+    ok: true,
+    mensagem: falta > 0.009
+      ? `Pagamento de ${formatarReais(valor)} registrado. Falta ${formatarReais(falta)}.`
+      : i.status === "aguardando_pagamento"
+        ? "Pagamento registrado: inscrição 100% paga. Agora é só confirmar a inscrição."
+        : "Pagamento registrado: inscrição 100% paga.",
+  };
+}
+
+export async function removerPagamento(pagamentoId: string): Promise<Msg> {
+  const org = await exigirOrganizador();
+  const sql = db();
+  const [p] = await sql<{ inscricao_id: string; valor: number; documento_id: string | null }[]>`
+    delete from pagamentos where id = ${pagamentoId} returning inscricao_id, valor, documento_id`;
+  if (!p) return { ok: false, mensagem: "Pagamento não encontrado." };
+  if (p.documento_id) await sql`delete from documentos where id = ${p.documento_id}`;
+  await registrarHistorico(p.inscricao_id, org.email, "Pagamento removido", formatarReais(p.valor));
+  revalidatePath("/gestao", "layout");
+  return { ok: true, mensagem: "Pagamento removido." };
 }

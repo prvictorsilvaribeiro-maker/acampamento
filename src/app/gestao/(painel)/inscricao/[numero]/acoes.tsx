@@ -3,12 +3,13 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ajustarValor, aprovar, atribuirQuarto, avaliarDocumento, cancelar, chamarDaLista, confirmarPagamento, enviarLinkPorEmail, marcarWhatsapp, enviarMensagemEmail,
+  ajustarValor, aprovar, atribuirQuarto, avaliarDocumento, cancelar, chamarDaLista, confirmarPagamento, enviarLinkPorEmail, marcarWhatsapp, enviarMensagemEmail, lerValorComprovante, registrarPagamento, removerPagamento,
   moverParaListaEspera, reabrirAnalise,
   rejeitar, salvarObservacao,
 } from "@/app/gestao/actions";
 import type { Quarto, Status } from "@/lib/tipos";
 import { Aviso } from "@/components/ui";
+import { formatarReais } from "@/lib/regras";
 
 type Msg = { ok: boolean; mensagem: string } | null;
 
@@ -25,12 +26,13 @@ function useAcao() {
   return { msg, pendente, rodar };
 }
 
-export function Acoes({ id, status, ajuste, textoRejeicao }: { id: string; status: Status; ajuste: number; textoRejeicao: string }) {
+export function Acoes({ id, status, ajuste, textoRejeicao, pago, total }: {
+  id: string; status: Status; ajuste: number; textoRejeicao: string; pago: number; total: number;
+}) {
   const { msg, pendente, rodar } = useAcao();
   const [motivo, setMotivo] = useState("");
   const [modo, setModo] = useState<"" | "rejeitar" | "cancelar" | "ajuste" | "pagamento">("");
   const [valorAjuste, setValorAjuste] = useState(String(ajuste ?? 0));
-  const [arquivo, setArquivo] = useState<File | null>(null);
 
   return (
     <section className="cartao space-y-3">
@@ -47,7 +49,7 @@ export function Acoes({ id, status, ajuste, textoRejeicao }: { id: string; statu
         )}
         {status === "aguardando_pagamento" && (
           <>
-            <button className="btn-primario" disabled={pendente} onClick={() => setModo("pagamento")}>Confirmar pagamento</button>
+            <button className="btn-primario" disabled={pendente} onClick={() => setModo("pagamento")}>Confirmar inscrição (pago)</button>
           </>
         )}
         {["aguardando_aprovacao", "aguardando_documentacao", "aguardando_pagamento", "lista_espera", "iniciada"].includes(status) && (
@@ -88,16 +90,19 @@ export function Acoes({ id, status, ajuste, textoRejeicao }: { id: string; statu
       )}
       {modo === "pagamento" && status === "aguardando_pagamento" && (
         <div className="space-y-2">
-          <label className="block text-sm">
-            <span className="rotulo">Comprovante recebido no WhatsApp (opcional: PDF, JPG ou PNG)</span>
-            <input type="file" accept="application/pdf,image/png,image/jpeg" className="text-sm" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
-          </label>
+          {total - pago > 0.009 ? (
+            <Aviso tipo="erro">
+              Pago até agora: <b>{formatarReais(pago)}</b> de {formatarReais(total)}. Ainda falta <b>{formatarReais(total - pago)}</b>.
+              Confirme só se a organização decidiu aceitar assim.
+            </Aviso>
+          ) : (
+            <p className="text-sm text-slate-700">Pago: <b>{formatarReais(pago)}</b> de {formatarReais(total)} (100%).</p>
+          )}
           <button className="btn-primario" disabled={pendente} onClick={() => {
             const fd = new FormData();
             fd.set("id", id);
-            if (arquivo) fd.set("arquivo", arquivo);
             rodar(() => confirmarPagamento(fd));
-          }}>Confirmar pagamento</button>
+          }}>{total - pago > 0.009 ? "Confirmar mesmo assim" : "Confirmar inscrição"}</button>
         </div>
       )}
       {msg && <Aviso tipo={msg.ok ? "ok" : "erro"}>{msg.mensagem}</Aviso>}
@@ -238,5 +243,132 @@ export function ChamarDaLista({ id, quartos }: { id: string; quartos: { id: stri
       )}
       {msg && <Aviso tipo={msg.ok ? "ok" : "erro"}>{msg.mensagem}</Aviso>}
     </div>
+  );
+}
+
+type Pagamento = { id: string; valor: number; pago_em: string; documento_id: string | null; observacao: string | null; registrado_por: string };
+
+/** Reduz fotos/prints grandes para caberem bem no banco (JPEG ~1600px) */
+async function comprimirImagem(f: File): Promise<File> {
+  if (!/^image\/(png|jpeg)$/.test(f.type) || f.size < 400 * 1024) return f;
+  try {
+    const bmp = await createImageBitmap(f);
+    const esc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * esc);
+    c.height = Math.round(bmp.height * esc);
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.82));
+    return blob && blob.size < f.size ? new File([blob], f.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : f;
+  } catch {
+    return f;
+  }
+}
+
+export function Pagamentos({ inscricaoId, total, pagamentos, podeRegistrar }: {
+  inscricaoId: string; total: number; pagamentos: Pagamento[]; podeRegistrar: boolean;
+}) {
+  const router = useRouter();
+  const [msg, setMsg] = useState<Msg>(null);
+  const [pendente, iniciar] = useTransition();
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [lendo, setLendo] = useState(false);
+  const [valor, setValor] = useState("");
+  const [data, setData] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()));
+  const [obs, setObs] = useState("");
+  const [chave, setChave] = useState(0);
+  const pago = pagamentos.reduce((s, p) => s + Number(p.valor), 0);
+  const pct = total > 0 ? Math.min(100, Math.round((pago / total) * 100)) : 0;
+  const falta = Math.max(0, total - pago);
+
+  const escolher = async (f: File | null) => {
+    setMsg(null);
+    if (!f) { setArquivo(null); return; }
+    const pronto = await comprimirImagem(f);
+    setArquivo(pronto);
+    if (f.type === "application/pdf") {
+      setLendo(true);
+      const fd = new FormData();
+      fd.set("arquivo", pronto);
+      const r = await lerValorComprovante(fd).catch(() => ({ valor: null, data: null }));
+      setLendo(false);
+      if (r.valor) setValor(r.valor.toFixed(2).replace(".", ","));
+      if (r.data) setData(r.data);
+      setMsg(r.valor
+        ? { ok: true, mensagem: `Lemos ${formatarReais(r.valor)} no comprovante. Confira antes de registrar.` }
+        : { ok: false, mensagem: "Não deu para ler o valor deste PDF. Digite o valor." });
+    }
+  };
+
+  const registrar = () => iniciar(async () => {
+    const fd = new FormData();
+    fd.set("id", inscricaoId);
+    fd.set("valor", valor);
+    fd.set("data", data);
+    fd.set("observacao", obs);
+    if (arquivo) fd.set("arquivo", arquivo);
+    const r = await registrarPagamento(fd);
+    setMsg(r);
+    if (r.ok) { setValor(""); setObs(""); setArquivo(null); setChave((k) => k + 1); router.refresh(); }
+  });
+
+  return (
+    <section className="cartao space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">Pagamentos</h3>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${pct >= 100 ? "bg-emerald-100 text-emerald-800" : pago > 0 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>
+          {pct}% pago
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+        <div className={`h-full ${pct >= 100 ? "bg-emerald-500" : "bg-amber-400"}`} style={{ width: `${pct}%` }} />
+      </div>
+      <p className="text-sm text-slate-700">
+        Pago <b>{formatarReais(pago)}</b> de {formatarReais(total)}{falta > 0.009 ? <> · falta <b>{formatarReais(falta)}</b></> : null}
+      </p>
+      {pagamentos.length > 0 && (
+        <ul className="divide-y divide-slate-100 text-sm">
+          {pagamentos.map((p) => (
+            <li key={p.id} className="flex items-start justify-between gap-2 py-2">
+              <span>
+                <b>{formatarReais(Number(p.valor))}</b> · {p.pago_em.split("-").reverse().join("/")}
+                {p.documento_id && <> · <a className="text-mata-700 hover:underline" href={`/api/gestao/documento/${p.documento_id}`} target="_blank">comprovante</a></>}
+                {p.observacao && <span className="block text-xs text-slate-500">{p.observacao}</span>}
+                <span className="block text-xs text-slate-400">{p.registrado_por}</span>
+              </span>
+              {podeRegistrar && (
+                <button className="text-xs text-rose-700 hover:underline" disabled={pendente}
+                  onClick={() => iniciar(async () => { setMsg(await removerPagamento(p.id)); router.refresh(); })}>remover</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {podeRegistrar && (
+        <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+          <p className="text-sm font-medium">Registrar pagamento</p>
+          <label className="block text-sm">
+            <span className="rotulo">Comprovante (PDF, JPG ou PNG)</span>
+            <input key={chave} type="file" accept="application/pdf,image/png,image/jpeg" className="text-sm"
+              onChange={(e) => escolher(e.target.files?.[0] ?? null)} />
+          </label>
+          {lendo && <p className="text-xs text-slate-500">Lendo o valor do comprovante…</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block text-sm">
+              <span className="rotulo">Valor pago (R$)</span>
+              <input className="campo" inputMode="decimal" placeholder={falta > 0 ? falta.toFixed(2).replace(".", ",") : "0,00"}
+                value={valor} onChange={(e) => setValor(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              <span className="rotulo">Data</span>
+              <input className="campo" type="date" value={data} onChange={(e) => setData(e.target.value)} />
+            </label>
+          </div>
+          <input className="campo text-sm" placeholder="Observação (opcional, ex.: 1ª parcela)" value={obs} onChange={(e) => setObs(e.target.value)} />
+          <button className="btn-primario" disabled={pendente || lendo || !valor} onClick={registrar}>Registrar pagamento</button>
+        </div>
+      )}
+      {msg && <Aviso tipo={msg.ok ? "ok" : "erro"}>{msg.mensagem}</Aviso>}
+    </section>
   );
 }

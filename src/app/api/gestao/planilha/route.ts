@@ -105,15 +105,26 @@ export async function GET(req: NextRequest) {
     alerg: i.saude.alergias_tipos?.includes("Alimentos") ? i.saude.alergias_descricao : "",
   })));
 
+  const temPag = (await sql<{ ok: boolean }[]>`select to_regclass('public.pagamentos') is not null ok`)[0].ok;
+  const pagos = new Map((temPag
+    ? await sql<{ inscricao_id: string; pago: number; n: number }[]>`
+        select inscricao_id, sum(valor)::float pago, count(*)::int n from pagamentos group by inscricao_id`
+    : []).map((p) => [p.inscricao_id, p]));
   aba("Pagamentos", [
     { header: "Nº", key: "numero", width: 8 }, { header: "Nome", key: "nome", width: 30 }, { header: "Status", key: "status", width: 20 },
     { header: "Lote", key: "lote", width: 6 }, { header: "Inscrição (R$)", key: "insc", width: 13 }, { header: "Ônibus (R$)", key: "onibus", width: 12 },
     { header: "Ajuste (R$)", key: "ajuste", width: 12 }, { header: "Total (R$)", key: "total", width: 12 },
-    { header: "Aprovada em", key: "aprov", width: 16 }, { header: "Pago em", key: "pago", width: 16 },
+    { header: "Pago (R$)", key: "valor_pago", width: 12 }, { header: "Falta (R$)", key: "falta", width: 12 }, { header: "% pago", key: "pct", width: 8 },
+    { header: "Parcelas", key: "parcelas", width: 9 },
+    { header: "Aprovada em", key: "aprov", width: 16 }, { header: "Confirmada em", key: "pago", width: 16 },
     { header: "Confirmado por", key: "por", width: 24 },
   ], linhas.filter((i) => i.enviada_em).map((i) => ({
     numero: i.numero, nome: i.nome, status: STATUS_LABEL[i.status], lote: i.lote, insc: i.valor_inscricao, onibus: i.valor_onibus,
-    ajuste: i.valor_ajuste, total: valorTotal(i), aprov: formatarDataHora(i.aprovada_em),
+    ajuste: i.valor_ajuste, total: valorTotal(i),
+    valor_pago: pagos.get(i.id)?.pago ?? 0, falta: Math.max(0, valorTotal(i) - (pagos.get(i.id)?.pago ?? 0)),
+    pct: valorTotal(i) > 0 ? `${Math.min(100, Math.round(((pagos.get(i.id)?.pago ?? 0) / valorTotal(i)) * 100))}%` : "",
+    parcelas: pagos.get(i.id)?.n ?? 0,
+    aprov: formatarDataHora(i.aprovada_em),
     pago: formatarDataHora(i.pagamento_confirmado_em), por: i.pagamento_confirmado_por,
   })));
 

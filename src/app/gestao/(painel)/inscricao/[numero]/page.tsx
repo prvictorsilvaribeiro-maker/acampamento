@@ -9,7 +9,7 @@ import {
 import {
   FAIXA_LABEL, STATUS_COR, STATUS_LABEL, TRANSPORTE_LABEL, VINCULOS_GRUPO2, type Documento, type Inscricao, type Quarto,
 } from "@/lib/tipos";
-import { Acoes, AvaliarDocumento, MensagemWhatsApp, Observacao, SeletorQuarto } from "./acoes";
+import { Acoes, AvaliarDocumento, MensagemWhatsApp, Observacao, Pagamentos, SeletorQuarto } from "./acoes";
 import { contatoWhatsApp, emailsInscricao, mensagemWhatsApp } from "@/lib/whatsapp";
 import { modeloDe } from "@/lib/mensagens";
 import { urlBase } from "@/lib/acesso";
@@ -33,6 +33,10 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
   const docs = await sql<Documento[]>`
     select id, tipo, nome_arquivo, mime, tamanho, enviado_por, status, observacao, criado_em
     from documentos where inscricao_id = ${i.id} order by criado_em desc`;
+  const pagamentos = await sql<{ id: string; valor: number; pago_em: string; documento_id: string | null; observacao: string | null; registrado_por: string }[]>`
+    select id, valor, pago_em, documento_id, observacao, registrado_por from pagamentos
+    where inscricao_id = ${i.id} order by pago_em, criado_em`.catch(() => []);
+  const pago = pagamentos.reduce((s, p) => s + Number(p.valor), 0);
   const historico = await sql<{ autor: string; acao: string; detalhe: string | null; criado_em: string }[]>`
     select autor, acao, detalhe, criado_em from historico where inscricao_id = ${i.id} order by criado_em desc limit 50`;
   const quartos = await sql<(Quarto & { ocupacao: number })[]>`
@@ -154,10 +158,14 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
               <Item r="Ônibus" v={formatarReais(i.valor_onibus)} />
               <Item r="Ajuste" v={formatarReais(i.valor_ajuste)} />
               <Item r="Total" v={<b>{formatarReais(valorTotal(i))}</b>} />
-              {i.pagamento_confirmado_em && <Item r="Pago em" v={`${formatarDataHora(i.pagamento_confirmado_em)} (${i.pagamento_confirmado_por})`} />}
+              {i.pagamento_confirmado_em && <Item r="Confirmada em" v={`${formatarDataHora(i.pagamento_confirmado_em)} (${i.pagamento_confirmado_por})`} />}
             </dl>
           </section>
-          <Acoes id={i.id} status={i.status} ajuste={i.valor_ajuste} textoRejeicao={modeloDe("rejeicao", cfg.mensagens)} />
+          {["aguardando_pagamento", "confirmada"].includes(i.status) && (
+            <Pagamentos inscricaoId={i.id} total={valorTotal(i)} pagamentos={pagamentos} podeRegistrar />
+          )}
+          <Acoes id={i.id} status={i.status} ajuste={i.valor_ajuste} textoRejeicao={modeloDe("rejeicao", cfg.mensagens)}
+            pago={pago} total={valorTotal(i)} />
           {i.status === "lista_espera" && (
             <MensagemWhatsApp id={i.id} tipo="espera" titulo="Aviso de lista de espera" telefone={zap.telefone} emails={emailsInscricao(i)}
               enviadaEm={i.whatsapp_espera_em} texto={mensagemWhatsApp("espera", i, cfg, base)} />

@@ -126,6 +126,19 @@ create table if not exists documentos (
 );
 create index if not exists documentos_inscricao_idx on documentos (inscricao_id);
 
+-- Pagamentos (parcelas) registrados pela organização, cada um com seu comprovante
+create table if not exists pagamentos (
+  id             uuid primary key default gen_random_uuid(),
+  inscricao_id   uuid not null references inscricoes(id) on delete cascade,
+  valor          numeric(10,2) not null check (valor > 0),
+  pago_em        date not null,
+  documento_id   uuid references documentos(id) on delete set null,
+  observacao     text,
+  registrado_por text not null,
+  criado_em      timestamptz not null default now()
+);
+create index if not exists pagamentos_inscricao_idx on pagamentos (inscricao_id);
+
 create table if not exists organizadores (
   id          uuid primary key default gen_random_uuid(),
   nome        text not null,
@@ -152,6 +165,7 @@ alter table configuracao  enable row level security;
 alter table quartos       enable row level security;
 alter table inscricoes    enable row level security;
 alter table documentos    enable row level security;
+alter table pagamentos    enable row level security;
 alter table organizadores enable row level security;
 alter table historico     enable row level security;
 -- (sem policies = nenhuma leitura pela anon key; a conexão Postgres do servidor ignora RLS como dona das tabelas)

@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // App totalmente dinâmico (dados por inscrição); não usamos Cache Components.
-  serverExternalPackages: ["exceljs", "nodemailer"],
+  serverExternalPackages: ["exceljs", "nodemailer", "unpdf"],
   experimental: {
     serverActions: { bodySizeLimit: "6mb" },
   },

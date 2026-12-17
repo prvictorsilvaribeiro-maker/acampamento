@@ -4,7 +4,7 @@ import { STATUS_OCUPAM_VAGA, getConfig } from "@/lib/config";
 import { formatarReais, idadeNoAcampamento, precisaAutorizacaoViagem, valorTotal } from "@/lib/regras";
 import { STATUS_COR, STATUS_LABEL, TRANSPORTE_LABEL, type Inscricao, type Status } from "@/lib/tipos";
 
-type Linha = Inscricao & { quarto_nome: string | null; docs_viagem: number; comprovantes: number };
+type Linha = Inscricao & { quarto_nome: string | null; docs_viagem: number; comprovantes: number; pago: number };
 
 export default async function PainelInscricoes(props: PageProps<"/gestao">) {
   const sp = await props.searchParams;
@@ -15,6 +15,7 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
     sexo: typeof sp.sexo === "string" ? sp.sexo : "",
     transporte: typeof sp.transporte === "string" ? sp.transporte : "",
     q: typeof sp.q === "string" ? sp.q.trim() : "",
+    pagamento: typeof sp.pagamento === "string" ? sp.pagamento : "",
   };
   const cfg = await getConfig();
   const sql = db();
@@ -31,12 +32,20 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
     where (status = 'aguardando_pagamento' and whatsapp_cobranca_em is null) or (status = 'confirmada' and whatsapp_confirmacao_em is null)
        or (status = 'lista_espera' and whatsapp_espera_em is null)`;
 
+  // a tabela de pagamentos só existe depois da migração; até lá tudo conta como 0
+  const [{ temPag }] = await sql<{ temPag: boolean }[]>`select to_regclass('public.pagamentos') is not null as "temPag"`;
+  const pagoSql = temPag ? sql`(select coalesce(sum(p.valor), 0) from pagamentos p where p.inscricao_id = i.id)` : sql`0`;
+  const totalSql = sql`(coalesce(i.valor_inscricao,0) + coalesce(i.valor_onibus,0) + i.valor_ajuste)`;
+  const [{ recebido }] = temPag
+    ? await sql<{ recebido: number }[]>`select coalesce(sum(valor), 0)::float recebido from pagamentos`
+    : [{ recebido: 0 }];
   const q = f.q ? `%${f.q.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()}%` : null;
   const qDig = f.q.replace(/\D/g, "");
   const linhas = await sql<Linha[]>`
     select i.*, q.nome quarto_nome,
       (select count(*)::int from documentos d where d.inscricao_id = i.id and d.tipo = 'autorizacao_viagem') docs_viagem,
-      (select count(*)::int from documentos d where d.inscricao_id = i.id and d.tipo = 'comprovante_pagamento') comprovantes
+      (select count(*)::int from documentos d where d.inscricao_id = i.id and d.tipo = 'comprovante_pagamento') comprovantes,
+      ${pagoSql}::float pago
     from inscricoes i left join quartos q on q.id = i.quarto_id
     where true
       ${f.status ? sql`and i.status = ${f.status}` : f.status === "" ? sql`and i.status <> 'iniciada'` : sql``}
@@ -44,6 +53,11 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
       ${f.faixa ? sql`and i.faixa = ${f.faixa}` : sql``}
       ${f.sexo ? sql`and i.sexo = ${f.sexo}` : sql``}
       ${f.transporte ? sql`and i.transporte = ${f.transporte}` : sql``}
+      ${f.pagamento === "nao_quitadas" ? sql`and i.status in ('aguardando_pagamento','confirmada') and ${pagoSql} < ${totalSql}`
+        : f.pagamento === "parcial" ? sql`and i.status in ('aguardando_pagamento','confirmada') and ${pagoSql} > 0 and ${pagoSql} < ${totalSql}`
+        : f.pagamento === "nenhum" ? sql`and i.status in ('aguardando_pagamento','confirmada') and ${pagoSql} = 0`
+        : f.pagamento === "quitadas" ? sql`and i.status in ('aguardando_pagamento','confirmada') and ${pagoSql} >= ${totalSql}`
+        : sql``}
       ${q ? sql`and (i.nome_busca like ${q} or i.numero::text = ${f.q} ${qDig.length >= 3 ? sql`or i.cpf like ${"%" + qDig + "%"}` : sql``})` : sql``}
     order by
       case i.status when 'aguardando_aprovacao' then 0 when 'aguardando_documentacao' then 1 when 'aguardando_pagamento' then 2
@@ -57,6 +71,7 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
     { rotulo: "Aguardando documentação", valor: String(por.aguardando_documentacao?.n ?? 0), href: "/gestao?status=aguardando_documentacao" },
     { rotulo: "Aguardando pagamento", valor: `${por.aguardando_pagamento?.n ?? 0} · ${formatarReais(por.aguardando_pagamento?.total)}`, href: "/gestao?status=aguardando_pagamento" },
     { rotulo: "Confirmadas", valor: `${por.confirmada?.n ?? 0} · ${formatarReais(por.confirmada?.total)}`, href: "/gestao?status=confirmada" },
+    { rotulo: "Recebido (pagamentos)", valor: formatarReais(recebido), href: "/gestao?pagamento=nao_quitadas" },
     { rotulo: "Mensagens a enviar", valor: String(linhasZap), href: "/gestao/whatsapp", destaque: linhasZap > 0 },
     { rotulo: "Formulários não concluídos", valor: String(por.iniciada?.n ?? 0), href: "/gestao?status=iniciada" },
   ];
@@ -89,7 +104,7 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
         })}
       </div>
 
-      <form className="cartao grid gap-3 sm:grid-cols-3 lg:grid-cols-8 lg:items-end">
+      <form className="cartao grid gap-3 sm:grid-cols-3 lg:grid-cols-9 lg:items-end">
         <label className="text-xs sm:col-span-3 lg:col-span-2">
           <span className="mb-1 block font-medium text-slate-600">Buscar</span>
           <input name="q" defaultValue={f.q} placeholder="Nome, nº ou CPF" className="campo py-2 text-sm" />
@@ -99,6 +114,7 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
         {sel("faixa", [["UPA", "UPA"], ["UMP", "UMP"], ["CONSELHEIRO", "Conselheiros"]], "Faixa")}
         {sel("sexo", [["M", "Masculino"], ["F", "Feminino"]], "Sexo")}
         {sel("transporte", Object.entries(TRANSPORTE_LABEL), "Transporte")}
+        {sel("pagamento", [["nao_quitadas", "Não 100% pagas"], ["parcial", "Pagas em parte"], ["nenhum", "Nada pago"], ["quitadas", "100% pagas"]], "Pagamento")}
         <button className="btn-primario py-2">Filtrar</button>
       </form>
 
@@ -141,7 +157,17 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
                   <td className="px-3 py-2.5 text-xs">
                     {pend.map((p) => <span key={p} className="mr-1 mb-1 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">{p}</span>)}
                   </td>
-                  <td className="px-3 py-2.5">{i.enviada_em ? formatarReais(valorTotal(i)) : "—"}</td>
+                  <td className="px-3 py-2.5">
+                    {i.enviada_em ? formatarReais(valorTotal(i)) : "—"}
+                    {["aguardando_pagamento", "confirmada"].includes(i.status) && valorTotal(i) > 0 && (() => {
+                      const pct = Math.min(100, Math.round((i.pago / valorTotal(i)) * 100));
+                      return (
+                        <span className={`mt-0.5 block text-xs font-medium ${pct >= 100 ? "text-emerald-700" : pct > 0 ? "text-amber-700" : "text-slate-400"}`}>
+                          {pct}% pago
+                        </span>
+                      );
+                    })()}
+                  </td>
                   <td className="px-3 py-2.5">{i.quarto_nome ?? "—"}</td>
                   <td className="px-3 py-2.5">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COR[i.status]}`}>{STATUS_LABEL[i.status]}</span>
