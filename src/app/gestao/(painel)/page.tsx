@@ -57,7 +57,7 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
     { rotulo: "Aguardando documentação", valor: String(por.aguardando_documentacao?.n ?? 0), href: "/gestao?status=aguardando_documentacao" },
     { rotulo: "Aguardando pagamento", valor: `${por.aguardando_pagamento?.n ?? 0} · ${formatarReais(por.aguardando_pagamento?.total)}`, href: "/gestao?status=aguardando_pagamento" },
     { rotulo: "Confirmadas", valor: `${por.confirmada?.n ?? 0} · ${formatarReais(por.confirmada?.total)}`, href: "/gestao?status=confirmada" },
-    { rotulo: "WhatsApp a enviar", valor: String(linhasZap), href: "/gestao/whatsapp", destaque: linhasZap > 0 },
+    { rotulo: "Mensagens a enviar", valor: String(linhasZap), href: "/gestao/whatsapp", destaque: linhasZap > 0 },
     { rotulo: "Formulários não concluídos", valor: String(por.iniciada?.n ?? 0), href: "/gestao?status=iniciada" },
   ];
 

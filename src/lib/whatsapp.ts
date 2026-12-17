@@ -16,6 +16,11 @@ export function contatoWhatsApp(i: Inscricao, cfg: Configuracao) {
   return { telefone: tel ? `55${tel}` : "", nome, menor };
 }
 
+/** E-mails da inscrição (acampante e responsável, sem repetir) */
+export function emailsInscricao(i: Pick<Inscricao, "email" | "resp_email">) {
+  return [i.email, i.resp_email].filter((e, k, a): e is string => !!e && a.indexOf(e) === k);
+}
+
 export function variaveisMensagem(i: Inscricao, cfg: Configuracao, urlBase: string, codigoComprovante = ""): Record<string, string> {
   const { nome, menor } = contatoWhatsApp(i, cfg);
   const prazo = prazoPagamento(i, cfg);

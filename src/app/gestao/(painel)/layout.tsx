@@ -7,7 +7,7 @@ export default async function PainelLayout({ children }: { children: React.React
   const links = [
     { href: "/gestao", label: "Inscrições" },
     { href: "/gestao/lista-espera", label: "Lista de espera" },
-    { href: "/gestao/whatsapp", label: "WhatsApp" },
+    { href: "/gestao/whatsapp", label: "Envios" },
     { href: "/gestao/mensagens", label: "Mensagens" },
     { href: "/gestao/quartos", label: "Quartos" },
     { href: "/gestao/relatorios", label: "Planilhas e impressão" },

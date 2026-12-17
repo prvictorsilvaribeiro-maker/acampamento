@@ -27,7 +27,7 @@ A inscrição {inscricao} no {evento} foi aprovada.
 Valor total: {valor_total} {detalhe_valor}
 Prazo para pagamento: {prazo}
 
-Vou te enviar os dados do PIX logo abaixo. Depois de pagar, mande o comprovante aqui mesmo.
+Em seguida enviaremos os dados do PIX. Depois de pagar, responda esta mensagem com o comprovante.
 
 Acompanhe a inscrição: {link_inscricao}`,
   confirmacao: `Olá, {nome}!
@@ -46,9 +46,9 @@ Acompanhe pelo app, aba Inscritos, com o número {numero}: {link_inscricao}`,
 };
 
 export const TITULOS_MODELO: Record<TipoModelo, { titulo: string; quando: string }> = {
-  espera: { titulo: "Aviso de lista de espera", quando: "WhatsApp, quando a inscrição entra na lista de espera" },
-  cobranca: { titulo: "Cobrança (inscrição aprovada)", quando: "WhatsApp, depois da aprovação, para pedir o pagamento" },
-  confirmacao: { titulo: "Confirmação (pagamento recebido)", quando: "WhatsApp, quando o pagamento é confirmado" },
+  espera: { titulo: "Aviso de lista de espera", quando: "E-mail ou WhatsApp, quando a inscrição entra na lista de espera" },
+  cobranca: { titulo: "Cobrança (inscrição aprovada)", quando: "E-mail ou WhatsApp, depois da aprovação, para pedir o pagamento" },
+  confirmacao: { titulo: "Confirmação (pagamento recebido)", quando: "E-mail ou WhatsApp, quando o pagamento é confirmado" },
   rejeicao: { titulo: "Inscrição não aprovada", quando: "E-mail e aba Inscritos, ao rejeitar (dá para editar na hora)" },
 };
 

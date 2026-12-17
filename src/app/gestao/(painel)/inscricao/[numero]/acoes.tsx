@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ajustarValor, aprovar, atribuirQuarto, avaliarDocumento, cancelar, chamarDaLista, confirmarPagamento, enviarLinkPorEmail, marcarWhatsapp,
+  ajustarValor, aprovar, atribuirQuarto, avaliarDocumento, cancelar, chamarDaLista, confirmarPagamento, enviarLinkPorEmail, marcarWhatsapp, enviarMensagemEmail,
   moverParaListaEspera, reabrirAnalise,
   rejeitar, salvarObservacao,
 } from "@/app/gestao/actions";
@@ -152,18 +152,27 @@ export function Observacao({ id, texto }: { id: string; texto: string }) {
   );
 }
 
-export function MensagemWhatsApp({ id, tipo, titulo, texto, telefone, enviadaEm, compacto }: {
-  id: string; tipo: "cobranca" | "confirmacao" | "espera"; titulo: string; texto: string; telefone: string; enviadaEm: string | null; compacto?: boolean;
+export function MensagemWhatsApp({ id, tipo, titulo, texto, telefone, emails, enviadaEm, compacto }: {
+  id: string; tipo: "cobranca" | "confirmacao" | "espera"; titulo: string; texto: string; telefone: string;
+  emails: string[]; enviadaEm: string | null; compacto?: boolean;
 }) {
   const router = useRouter();
   const [v, setV] = useState(texto);
   const [copiado, setCopiado] = useState(false);
   const [enviada, setEnviada] = useState(!!enviadaEm);
-  const [, iniciar] = useTransition();
+  const [confirmarEmail, setConfirmarEmail] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [pendente, iniciar] = useTransition();
   const marcar = (ok: boolean) => iniciar(async () => {
     await marcarWhatsapp(id, tipo, ok);
     setEnviada(ok);
     router.refresh();
+  });
+  const mandarEmail = () => iniciar(async () => {
+    const r = await enviarMensagemEmail(id, tipo, v);
+    setMsg(r);
+    setConfirmarEmail(false);
+    if (r.ok) { setEnviada(true); router.refresh(); }
   });
   return (
     <section className={compacto ? "space-y-3" : "cartao space-y-3"}>
@@ -173,8 +182,16 @@ export function MensagemWhatsApp({ id, tipo, titulo, texto, telefone, enviadaEm,
       </div>
       <textarea className="campo h-56 text-sm" value={v} onChange={(e) => setV(e.target.value)} />
       <div className="flex flex-wrap gap-2">
+        {emails.length > 0 && (confirmarEmail ? (
+          <>
+            <button className="btn-primario" disabled={pendente} onClick={mandarEmail}>{pendente ? "Enviando…" : "Confirmar envio do e-mail"}</button>
+            <button className="btn-secundario" disabled={pendente} onClick={() => setConfirmarEmail(false)}>Voltar</button>
+          </>
+        ) : (
+          <button className="btn-primario" onClick={() => { setConfirmarEmail(true); setMsg(null); }}>Enviar por e-mail</button>
+        ))}
         {telefone && (
-          <a className="btn-primario" target="_blank" rel="noreferrer" onClick={() => marcar(true)}
+          <a className="btn-secundario" target="_blank" rel="noreferrer" onClick={() => marcar(true)}
             href={`https://wa.me/${telefone}?text=${encodeURIComponent(v)}`}>Abrir no WhatsApp</a>
         )}
         <button className="btn-secundario" onClick={async () => {
@@ -186,8 +203,11 @@ export function MensagemWhatsApp({ id, tipo, titulo, texto, telefone, enviadaEm,
           ? <button className="btn-secundario" onClick={() => marcar(false)}>Desmarcar envio</button>
           : <button className="btn-secundario" onClick={() => marcar(true)}>Marcar como enviada</button>}
       </div>
+      {confirmarEmail && <p className="text-sm text-slate-700">O texto acima vai por e-mail para <b>{emails.join(" e ")}</b>.</p>}
+      {msg && <Aviso tipo={msg.ok ? "ok" : "erro"}>{msg.mensagem}</Aviso>}
       <p className="text-xs text-slate-500">
-        {telefone ? `Abre a conversa com +${telefone} sem precisar salvar o contato; é só tocar em enviar.` : "Sem telefone cadastrado."}
+        {emails.length ? `E-mail: ${emails.join(", ")}. ` : "Sem e-mail cadastrado. "}
+        {telefone ? `WhatsApp: abre a conversa com +${telefone} sem precisar salvar o contato.` : "Sem telefone cadastrado."}
       </p>
     </section>
   );

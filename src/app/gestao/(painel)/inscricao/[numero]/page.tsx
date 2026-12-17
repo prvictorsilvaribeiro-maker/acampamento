@@ -10,7 +10,7 @@ import {
   FAIXA_LABEL, STATUS_COR, STATUS_LABEL, TRANSPORTE_LABEL, VINCULOS_GRUPO2, type Documento, type Inscricao, type Quarto,
 } from "@/lib/tipos";
 import { Acoes, AvaliarDocumento, MensagemWhatsApp, Observacao, SeletorQuarto } from "./acoes";
-import { contatoWhatsApp, mensagemWhatsApp } from "@/lib/whatsapp";
+import { contatoWhatsApp, emailsInscricao, mensagemWhatsApp } from "@/lib/whatsapp";
 import { modeloDe } from "@/lib/mensagens";
 import { urlBase } from "@/lib/acesso";
 import { codigoComprovante } from "@/lib/codigo";
@@ -159,15 +159,15 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
           </section>
           <Acoes id={i.id} status={i.status} ajuste={i.valor_ajuste} textoRejeicao={modeloDe("rejeicao", cfg.mensagens)} />
           {i.status === "lista_espera" && (
-            <MensagemWhatsApp id={i.id} tipo="espera" titulo="Aviso de lista de espera (WhatsApp)" telefone={zap.telefone}
+            <MensagemWhatsApp id={i.id} tipo="espera" titulo="Aviso de lista de espera" telefone={zap.telefone} emails={emailsInscricao(i)}
               enviadaEm={i.whatsapp_espera_em} texto={mensagemWhatsApp("espera", i, cfg, base)} />
           )}
           {i.status === "aguardando_pagamento" && (
-            <MensagemWhatsApp key={`c-${i.valor_ajuste}`} id={i.id} tipo="cobranca" titulo="Mensagem de cobrança (WhatsApp)" telefone={zap.telefone}
+            <MensagemWhatsApp key={`c-${i.valor_ajuste}`} id={i.id} tipo="cobranca" titulo="Mensagem de cobrança" telefone={zap.telefone} emails={emailsInscricao(i)}
               enviadaEm={i.whatsapp_cobranca_em} texto={mensagemWhatsApp("cobranca", i, cfg, base)} />
           )}
           {i.status === "confirmada" && (
-            <MensagemWhatsApp id={i.id} tipo="confirmacao" titulo="Mensagem de confirmação (WhatsApp)" telefone={zap.telefone}
+            <MensagemWhatsApp id={i.id} tipo="confirmacao" titulo="Mensagem de confirmação" telefone={zap.telefone} emails={emailsInscricao(i)}
               enviadaEm={i.whatsapp_confirmacao_em} texto={mensagemWhatsApp("confirmacao", i, cfg, base, codigoComprovante(i.numero))} />
           )}
           <section className="cartao space-y-2">

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getConfig } from "@/lib/config";
 import { urlBase } from "@/lib/acesso";
 import { codigoComprovante } from "@/lib/codigo";
-import { contatoWhatsApp, mensagemWhatsApp, type TipoMensagem } from "@/lib/whatsapp";
+import { contatoWhatsApp, emailsInscricao, mensagemWhatsApp, type TipoMensagem } from "@/lib/whatsapp";
 import { formatarDataHora, formatarReais, valorTotal } from "@/lib/regras";
 import type { Inscricao } from "@/lib/tipos";
 import { MensagemWhatsApp } from "../inscricao/[numero]/acoes";
@@ -45,7 +45,7 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
               <span className="text-sm font-medium text-mata-700 group-open:hidden">Abrir mensagem</span>
             </summary>
             <div className="mt-3">
-              <MensagemWhatsApp compacto id={i.id} tipo={tipo} titulo="" telefone={zap.telefone} enviadaEm={enviadaEm}
+              <MensagemWhatsApp compacto id={i.id} tipo={tipo} titulo="" telefone={zap.telefone} emails={emailsInscricao(i)} enviadaEm={enviadaEm}
                 texto={mensagemWhatsApp(tipo, i, cfg, base, codigoComprovante(i.numero))} />
               <Link href={`/gestao/inscricao/${i.numero}`} className="mt-2 inline-block text-xs text-mata-700 hover:underline">Ver inscrição</Link>
             </div>
@@ -59,10 +59,10 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
     <div className="space-y-6">
       <div className="cartao flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold">Fila do WhatsApp</h2>
+          <h2 className="text-lg font-bold">Fila de envios</h2>
           <p className="text-sm text-slate-600">
-            Toque em “Abrir no WhatsApp”: a conversa abre sem salvar o contato, com a mensagem pronta. Envie e volte para a próxima.
-            A mensagem sai da fila quando é aberta ou marcada como enviada.
+            Use “Enviar por e-mail” (o app já envia na hora) ou “Abrir no WhatsApp” (a conversa abre sem salvar o contato, com a mensagem pronta).
+            A mensagem sai da fila quando é enviada por e-mail, aberta no WhatsApp ou marcada como enviada.
           </p>
         </div>
         <Link className="btn-secundario" href={verEnviadas ? "/gestao/whatsapp" : "/gestao/whatsapp?enviadas=1"}>

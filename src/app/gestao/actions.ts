@@ -146,6 +146,42 @@ export async function marcarWhatsapp(id: string, tipo: "cobranca" | "confirmacao
   return { ok: true, mensagem: enviado ? "Marcada como enviada." : "Voltou para pendentes." };
 }
 
+/** Envia por e-mail o mesmo texto da mensagem (o que estiver na caixa) e marca como enviada */
+export async function enviarMensagemEmail(id: string, tipo: "cobranca" | "confirmacao" | "espera", texto: string): Promise<Msg> {
+  const org = await exigirOrganizador();
+  const i = await carregar(id);
+  const para = destinatarios(i);
+  if (!para.length) return { ok: false, mensagem: "A inscrição não tem e-mail cadastrado. Use o WhatsApp." };
+  const t = (texto ?? "").replace(/\r/g, "").trim();
+  if (!t) return { ok: false, mensagem: "A mensagem está vazia." };
+  const cfg = await getConfig();
+  const assunto = {
+    cobranca: `Inscrição nº ${i.numero} aprovada — pagamento`,
+    confirmacao: `Inscrição nº ${i.numero} confirmada`,
+    espera: `Inscrição nº ${i.numero} — lista de espera`,
+  }[tipo];
+  const titulo = { cobranca: "Inscrição aprovada", confirmacao: "Inscrição confirmada", espera: "Lista de espera" }[tipo];
+  const r = await enviarEmail(para.join(", "), `${assunto} · ${cfg.nome_evento}`, layoutEmail(titulo, textoParaHtml(t)));
+  if (!r.ok) return { ok: false, mensagem: "Não foi possível enviar o e-mail agora. Tente de novo ou use o WhatsApp." };
+  const sql = db();
+  if (tipo === "cobranca") await sql`update inscricoes set whatsapp_cobranca_em = coalesce(whatsapp_cobranca_em, now()) where id = ${id}`;
+  else if (tipo === "confirmacao") await sql`update inscricoes set whatsapp_confirmacao_em = coalesce(whatsapp_confirmacao_em, now()) where id = ${id}`;
+  else await sql`update inscricoes set whatsapp_espera_em = coalesce(whatsapp_espera_em, now()) where id = ${id}`;
+  const rotulo = { cobranca: "Cobrança", confirmacao: "Confirmação", espera: "Aviso de lista de espera" }[tipo];
+  await registrarHistorico(id, org.email, `${rotulo} enviado(a) por e-mail`, para.join(", "));
+  revalidatePath("/gestao", "layout");
+  return { ok: true, mensagem: `E-mail enviado para ${para.join(" e ")}.` };
+}
+
+/** Texto no formato do WhatsApp → HTML de e-mail (*negrito*, links clicáveis, quebras de linha) */
+function textoParaHtml(t: string) {
+  return t.split(/\n{2,}/).map((par) =>
+    `<p>${escaparHtml(par)
+      .replace(/\*([^*\n]+)\*/g, "<b>$1</b>")
+      .replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" style="color:#14532d">${u}</a>`)
+      .replace(/\n/g, "<br>")}</p>`).join("");
+}
+
 // ---------- lista de espera ----------
 
 /** Manda para a lista de espera (ex.: não há cama no quarto adequado) */
