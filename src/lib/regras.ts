@@ -183,3 +183,23 @@ export function formatarTelefone(valor: string | null | undefined) {
   if (t.length === 10) return `(${t.slice(0, 2)}) ${t.slice(2, 6)}-${t.slice(6)}`;
   return valor ?? "";
 }
+
+/** Rótulo do ajuste: "Desconto (15% da inscrição)", "Desconto", "Acréscimo"… (a % é deduzida do valor) */
+export function rotuloAjuste(i: Pick<Inscricao, "valor_inscricao" | "valor_onibus" | "valor_ajuste">): string {
+  const aj = Number(i.valor_ajuste ?? 0);
+  if (aj >= 0) return aj > 0 ? "Acréscimo" : "Ajuste";
+  const insc = Number(i.valor_inscricao ?? 0);
+  const total = insc + Number(i.valor_onibus ?? 0);
+  const pct = (base: number) => {
+    if (!base) return null;
+    const p = (-aj / base) * 100;
+    const r = Math.round(p * 10) / 10;
+    // só mostra se o desconto bate com uma porcentagem "redonda" (até 1 casa decimal)
+    return Math.abs(Math.round(base * r) / 100 + aj) < 0.011 ? r : null;
+  };
+  const pi = pct(insc);
+  if (pi !== null) return `Desconto (${String(pi).replace(".", ",")}% da inscrição)`;
+  const pt = pct(total);
+  if (pt !== null) return `Desconto (${String(pt).replace(".", ",")}% do total)`;
+  return "Desconto";
+}

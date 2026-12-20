@@ -5,6 +5,7 @@ import { getConfig } from "@/lib/config";
 import {
   ehMenor, formatarCpf, formatarData, formatarDataHora, formatarReais, formatarTelefone, idadeNoAcampamento,
   precisaAutorizacaoViagem, valorTotal,
+  rotuloAjuste,
 } from "@/lib/regras";
 import {
   FAIXA_LABEL, STATUS_COR, STATUS_LABEL, TRANSPORTE_LABEL, VINCULOS_GRUPO2, type Documento, type Inscricao, type Quarto,
@@ -156,8 +157,8 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
             <dl>
               <Item r={`Inscrição (lote ${i.lote ?? "—"})`} v={formatarReais(i.valor_inscricao)} />
               <Item r="Ônibus" v={formatarReais(i.valor_onibus)} />
-              <Item r="Ajuste" v={formatarReais(i.valor_ajuste)} />
-              <Item r="Total" v={<b>{formatarReais(valorTotal(i))}</b>} />
+              {Number(i.valor_ajuste) !== 0 && <Item r={rotuloAjuste(i)} v={formatarReais(i.valor_ajuste)} />}
+              <Item r="Valor final" v={<b>{formatarReais(valorTotal(i))}</b>} />
               {i.pagamento_confirmado_em && <Item r="Confirmada em" v={`${formatarDataHora(i.pagamento_confirmado_em)} (${i.pagamento_confirmado_por})`} />}
             </dl>
           </section>
