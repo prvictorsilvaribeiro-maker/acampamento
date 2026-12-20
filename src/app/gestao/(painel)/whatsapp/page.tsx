@@ -21,6 +21,19 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
     select * from inscricoes where status = 'confirmada'
       ${verEnviadas ? sql`` : sql`and whatsapp_confirmacao_em is null`} order by pagamento_confirmado_em`;
 
+  // lembrete de pagamento: só depois da migração (coluna whatsapp_lembrete_em); pula quem já pagou 100%
+  const [{ temLembrete, temPag }] = await sql<{ temLembrete: boolean; temPag: boolean }[]>`
+    select exists (select 1 from information_schema.columns where table_name = 'inscricoes' and column_name = 'whatsapp_lembrete_em') "temLembrete",
+           to_regclass('public.pagamentos') is not null "temPag"`;
+  const lembretes = temLembrete
+    ? await sql<Inscricao[]>`
+        select i.* from inscricoes i where i.status = 'aguardando_pagamento'
+          ${verEnviadas ? sql`` : sql`and i.whatsapp_lembrete_em is null`}
+          ${temPag ? sql`and (select coalesce(sum(p.valor), 0) from pagamentos p where p.inscricao_id = i.id)
+                             < coalesce(i.valor_inscricao,0) + coalesce(i.valor_onibus,0) + i.valor_ajuste` : sql``}
+        order by i.numero`
+    : [];
+
   const esperas = await sql<Inscricao[]>`
     select * from inscricoes where status = 'lista_espera'
       ${verEnviadas ? sql`` : sql`and whatsapp_espera_em is null`} order by enviada_em`;
@@ -31,7 +44,8 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
       {lista.length === 0 && <p className="cartao text-sm text-slate-500">Nada pendente aqui.</p>}
       {lista.map((i) => {
         const zap = contatoWhatsApp(i, cfg);
-        const enviadaEm = tipo === "cobranca" ? i.whatsapp_cobranca_em : tipo === "confirmacao" ? i.whatsapp_confirmacao_em : i.whatsapp_espera_em;
+        const enviadaEm = tipo === "cobranca" ? i.whatsapp_cobranca_em : tipo === "lembrete" ? (i.whatsapp_lembrete_em ?? null)
+          : tipo === "confirmacao" ? i.whatsapp_confirmacao_em : i.whatsapp_espera_em;
         return (
           <details key={i.id} className="cartao group" open={lista.length <= 3}>
             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
@@ -70,6 +84,9 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
         </Link>
       </div>
       {bloco("Cobranças (inscrições aprovadas)", "cobranca", cobrancas)}
+      {temLembrete
+        ? bloco("Último lembrete de pagamento (aguardando pagamento, ainda não 100% pagas)", "lembrete", lembretes)
+        : <p className="cartao text-sm text-slate-600">Para usar o <b>último lembrete de pagamento</b>, rode no Supabase o SQL <code>db/migracao-lembrete.sql</code>.</p>}
       {bloco("Confirmações (pagamento recebido)", "confirmacao", confirmacoes)}
       {bloco("Avisos de lista de espera", "espera", esperas)}
     </div>

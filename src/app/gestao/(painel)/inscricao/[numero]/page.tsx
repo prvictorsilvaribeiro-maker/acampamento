@@ -165,7 +165,7 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
             <Pagamentos inscricaoId={i.id} total={valorTotal(i)} pagamentos={pagamentos} podeRegistrar />
           )}
           <Acoes id={i.id} status={i.status} ajuste={i.valor_ajuste} textoRejeicao={modeloDe("rejeicao", cfg.mensagens)}
-            pago={pago} total={valorTotal(i)} />
+            pago={pago} total={valorTotal(i)} valorInscricao={Number(i.valor_inscricao ?? 0)} valorOnibus={Number(i.valor_onibus ?? 0)} />
           {i.status === "lista_espera" && (
             <MensagemWhatsApp id={i.id} tipo="espera" titulo="Aviso de lista de espera" telefone={zap.telefone} emails={emailsInscricao(i)}
               enviadaEm={i.whatsapp_espera_em} texto={mensagemWhatsApp("espera", i, cfg, base)} />
@@ -173,6 +173,10 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
           {i.status === "aguardando_pagamento" && (
             <MensagemWhatsApp key={`c-${i.valor_ajuste}`} id={i.id} tipo="cobranca" titulo="Mensagem de cobrança" telefone={zap.telefone} emails={emailsInscricao(i)}
               enviadaEm={i.whatsapp_cobranca_em} texto={mensagemWhatsApp("cobranca", i, cfg, base)} />
+          )}
+          {i.status === "aguardando_pagamento" && (
+            <MensagemWhatsApp id={i.id} tipo="lembrete" titulo="Último lembrete de pagamento" telefone={zap.telefone} emails={emailsInscricao(i)}
+              enviadaEm={i.whatsapp_lembrete_em ?? null} texto={mensagemWhatsApp("lembrete", i, cfg, base)} />
           )}
           {i.status === "confirmada" && (
             <MensagemWhatsApp id={i.id} tipo="confirmacao" titulo="Mensagem de confirmação" telefone={zap.telefone} emails={emailsInscricao(i)}

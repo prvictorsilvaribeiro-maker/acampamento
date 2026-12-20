@@ -13,6 +13,7 @@ import { enviarLinkAcesso } from "@/app/inscritos/actions";
 import { tipoArquivo } from "@/lib/assinatura";
 import { formatarReais, idadeNoAcampamento, precisaAutorizacaoViagem, valorTotal } from "@/lib/regras";
 import type { Inscricao, Janela, Lote } from "@/lib/tipos";
+import { COLUNA_ENVIO, type TipoMensagem } from "@/lib/whatsapp";
 import { MODELOS_PADRAO, TITULOS_MODELO, type TipoModelo } from "@/lib/mensagens";
 import { lerComprovante } from "@/lib/leitura-comprovante";
 
@@ -133,22 +134,26 @@ export async function confirmarPagamento(fd: FormData): Promise<Msg> {
   return { ok: true, mensagem: "Pagamento confirmado. Avise pelo WhatsApp com a mensagem pronta e o PDF." };
 }
 
+const ROTULO_ENVIO: Record<TipoMensagem, string> = {
+  cobranca: "Cobrança", lembrete: "Lembrete de pagamento", confirmacao: "Confirmação", espera: "Aviso de lista de espera",
+};
+
 /** Marca (ou desmarca) que a mensagem de WhatsApp foi enviada */
-export async function marcarWhatsapp(id: string, tipo: "cobranca" | "confirmacao" | "espera", enviado: boolean): Promise<Msg> {
+export async function marcarWhatsapp(id: string, tipo: TipoMensagem, enviado: boolean): Promise<Msg> {
   const org = await exigirOrganizador();
-  const sql = db();
-  const quando = enviado ? sql`now()` : null;
-  if (tipo === "cobranca") await sql`update inscricoes set whatsapp_cobranca_em = ${quando} where id = ${id}`;
-  else if (tipo === "confirmacao") await sql`update inscricoes set whatsapp_confirmacao_em = ${quando} where id = ${id}`;
-  else await sql`update inscricoes set whatsapp_espera_em = ${quando} where id = ${id}`;
-  const rotulo = { cobranca: "Cobrança", confirmacao: "Confirmação", espera: "Aviso de lista de espera" }[tipo];
-  if (enviado) await registrarHistorico(id, org.email, `${rotulo} enviado(a) pelo WhatsApp`);
+  const quando = enviado ? new Date() : null;
+  try {
+    await db()`update inscricoes set ${db()(COLUNA_ENVIO[tipo])} = ${quando} where id = ${id}`;
+  } catch {
+    return { ok: false, mensagem: "Falta rodar no Supabase o SQL do lembrete de pagamento." };
+  }
+  if (enviado) await registrarHistorico(id, org.email, `${ROTULO_ENVIO[tipo]} enviado(a) pelo WhatsApp`);
   revalidatePath("/gestao", "layout");
   return { ok: true, mensagem: enviado ? "Marcada como enviada." : "Voltou para pendentes." };
 }
 
 /** Envia por e-mail o mesmo texto da mensagem (o que estiver na caixa) e marca como enviada */
-export async function enviarMensagemEmail(id: string, tipo: "cobranca" | "confirmacao" | "espera", texto: string): Promise<Msg> {
+export async function enviarMensagemEmail(id: string, tipo: TipoMensagem, texto: string): Promise<Msg> {
   const org = await exigirOrganizador();
   const i = await carregar(id);
   const para = destinatarios(i);
@@ -158,18 +163,17 @@ export async function enviarMensagemEmail(id: string, tipo: "cobranca" | "confir
   const cfg = await getConfig();
   const assunto = {
     cobranca: `Inscrição nº ${i.numero} aprovada — pagamento`,
+    lembrete: `Inscrição nº ${i.numero} — lembrete de pagamento`,
     confirmacao: `Inscrição nº ${i.numero} confirmada`,
     espera: `Inscrição nº ${i.numero} — lista de espera`,
   }[tipo];
-  const titulo = { cobranca: "Inscrição aprovada", confirmacao: "Inscrição confirmada", espera: "Lista de espera" }[tipo];
+  const titulo = { cobranca: "Inscrição aprovada", lembrete: "Lembrete de pagamento", confirmacao: "Inscrição confirmada", espera: "Lista de espera" }[tipo];
   const r = await enviarEmail(para.join(", "), `${assunto} · ${cfg.nome_evento}`, layoutEmail(titulo, textoParaHtml(t)));
   if (!r.ok) return { ok: false, mensagem: "Não foi possível enviar o e-mail agora. Tente de novo ou use o WhatsApp." };
   const sql = db();
-  if (tipo === "cobranca") await sql`update inscricoes set whatsapp_cobranca_em = coalesce(whatsapp_cobranca_em, now()) where id = ${id}`;
-  else if (tipo === "confirmacao") await sql`update inscricoes set whatsapp_confirmacao_em = coalesce(whatsapp_confirmacao_em, now()) where id = ${id}`;
-  else await sql`update inscricoes set whatsapp_espera_em = coalesce(whatsapp_espera_em, now()) where id = ${id}`;
-  const rotulo = { cobranca: "Cobrança", confirmacao: "Confirmação", espera: "Aviso de lista de espera" }[tipo];
-  await registrarHistorico(id, org.email, `${rotulo} enviado(a) por e-mail`, para.join(", "));
+  const col = sql(COLUNA_ENVIO[tipo]);
+  await sql`update inscricoes set ${col} = coalesce(${col}, now()) where id = ${id}`.catch(() => null);
+  await registrarHistorico(id, org.email, `${ROTULO_ENVIO[tipo]} enviado(a) por e-mail`, para.join(", "));
   revalidatePath("/gestao", "layout");
   return { ok: true, mensagem: `E-mail enviado para ${para.join(" e ")}.` };
 }

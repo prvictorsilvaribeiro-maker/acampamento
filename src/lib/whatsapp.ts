@@ -6,7 +6,15 @@ import {
 } from "./regras";
 import { modeloDe, preencherModelo } from "./mensagens";
 
-export type TipoMensagem = "cobranca" | "confirmacao" | "espera";
+export type TipoMensagem = "cobranca" | "lembrete" | "confirmacao" | "espera";
+
+/** Coluna que guarda quando cada mensagem foi enviada */
+export const COLUNA_ENVIO: Record<TipoMensagem, string> = {
+  cobranca: "whatsapp_cobranca_em",
+  lembrete: "whatsapp_lembrete_em",
+  confirmacao: "whatsapp_confirmacao_em",
+  espera: "whatsapp_espera_em",
+};
 
 /** Para menores, a conversa é com o responsável; para maiores, com o próprio acampante */
 export function contatoWhatsApp(i: Inscricao, cfg: Configuracao) {

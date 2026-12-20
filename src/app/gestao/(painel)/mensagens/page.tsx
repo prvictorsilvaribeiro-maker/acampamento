@@ -29,7 +29,7 @@ export default async function Mensagens() {
     link_inscricao: `${base}/inscritos/1044`,
     email_contato: cfg.email_contato,
   });
-  const tipos: TipoModelo[] = ["espera", "cobranca", "confirmacao", "rejeicao"];
+  const tipos: TipoModelo[] = ["espera", "cobranca", "lembrete", "confirmacao", "rejeicao"];
   const admin = org.papel === "admin";
   return (
     <div className="space-y-5">

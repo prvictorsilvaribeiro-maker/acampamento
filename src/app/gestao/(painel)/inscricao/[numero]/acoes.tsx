@@ -10,6 +10,7 @@ import {
 import type { Quarto, Status } from "@/lib/tipos";
 import { Aviso } from "@/components/ui";
 import { formatarReais } from "@/lib/regras";
+import type { TipoMensagem } from "@/lib/whatsapp";
 
 type Msg = { ok: boolean; mensagem: string } | null;
 
@@ -26,13 +27,25 @@ function useAcao() {
   return { msg, pendente, rodar };
 }
 
-export function Acoes({ id, status, ajuste, textoRejeicao, pago, total }: {
+export function Acoes({ id, status, ajuste, textoRejeicao, pago, total, valorInscricao, valorOnibus }: {
   id: string; status: Status; ajuste: number; textoRejeicao: string; pago: number; total: number;
+  valorInscricao: number; valorOnibus: number;
 }) {
   const { msg, pendente, rodar } = useAcao();
   const [motivo, setMotivo] = useState("");
   const [modo, setModo] = useState<"" | "rejeitar" | "cancelar" | "ajuste" | "pagamento">("");
   const [valorAjuste, setValorAjuste] = useState(String(ajuste ?? 0));
+  const [pct, setPct] = useState("");
+  const [baseDesc, setBaseDesc] = useState<"inscricao" | "total">("inscricao");
+  const aplicarPct = (p: string, b: "inscricao" | "total") => {
+    setPct(p);
+    setBaseDesc(b);
+    const n = Number(p.replace(",", "."));
+    if (!p || !Number.isFinite(n)) return;
+    const base = b === "inscricao" ? valorInscricao : valorInscricao + valorOnibus;
+    setValorAjuste(String(-Math.round(base * n) / 100));
+    setMotivo(`Desconto de ${p.replace(".", ",")}% sobre ${b === "inscricao" ? "a inscrição" : "o total"}`);
+  };
 
   return (
     <section className="cartao space-y-3">
@@ -80,10 +93,27 @@ export function Acoes({ id, status, ajuste, textoRejeicao, pago, total }: {
       )}
       {modo === "ajuste" && !["iniciada", "cancelada", "rejeitada"].includes(status) && (
         <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3">
+            <label className="block text-sm">
+              <span className="rotulo">Desconto (%)</span>
+              <input className="campo" inputMode="decimal" placeholder="Ex.: 15" value={pct} onChange={(e) => aplicarPct(e.target.value, baseDesc)} />
+            </label>
+            <label className="block text-sm">
+              <span className="rotulo">Sobre</span>
+              <select className="campo" value={baseDesc} onChange={(e) => aplicarPct(pct, e.target.value as "inscricao" | "total")}>
+                <option value="inscricao">Inscrição ({formatarReais(valorInscricao)})</option>
+                <option value="total">Inscrição + ônibus ({formatarReais(valorInscricao + valorOnibus)})</option>
+              </select>
+            </label>
+            <p className="col-span-2 text-xs text-slate-500">Calcula o ajuste abaixo sozinho. Pode conferir ou mudar antes de salvar.</p>
+          </div>
           <label className="block text-sm">
             <span className="rotulo">Ajuste em R$ (negativo = desconto/bolsa)</span>
-            <input className="campo" type="number" step="0.01" value={valorAjuste} onChange={(e) => setValorAjuste(e.target.value)} />
+            <input className="campo" type="number" step="0.01" value={valorAjuste} onChange={(e) => { setValorAjuste(e.target.value); setPct(""); }} />
           </label>
+          <p className="text-sm text-slate-700">
+            Novo total: <b>{formatarReais(valorInscricao + valorOnibus + (Number(valorAjuste) || 0))}</b>
+          </p>
           <input className="campo text-sm" placeholder="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           <button className="btn-primario" disabled={pendente} onClick={() => rodar(() => ajustarValor(id, Number(valorAjuste), motivo))}>Salvar ajuste</button>
         </div>
@@ -158,7 +188,7 @@ export function Observacao({ id, texto }: { id: string; texto: string }) {
 }
 
 export function MensagemWhatsApp({ id, tipo, titulo, texto, telefone, emails, enviadaEm, compacto }: {
-  id: string; tipo: "cobranca" | "confirmacao" | "espera"; titulo: string; texto: string; telefone: string;
+  id: string; tipo: TipoMensagem; titulo: string; texto: string; telefone: string;
   emails: string[]; enviadaEm: string | null; compacto?: boolean;
 }) {
   const router = useRouter();

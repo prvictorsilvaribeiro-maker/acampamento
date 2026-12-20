@@ -2,7 +2,7 @@
 // Variáveis entre chaves são trocadas pelos dados da inscrição. Uma linha cuja variável
 // "de linha" fica vazia (ex.: {prazo}, {link_grupo}) some da mensagem.
 
-export type TipoModelo = "espera" | "cobranca" | "confirmacao" | "rejeicao";
+export type TipoModelo = "espera" | "cobranca" | "lembrete" | "confirmacao" | "rejeicao";
 
 export const MOTIVO_REJEICAO_PADRAO = `Recebemos com alegria seu pedido de inscrição no Acampamento.
 Porém, nesta fase inicial, as inscrições estão destinadas aos membros da Igreja (Grupo 1).
@@ -30,6 +30,15 @@ Prazo para pagamento: {prazo}
 Em seguida enviaremos os dados do PIX. Depois de pagar, responda esta mensagem com o comprovante.
 
 Acompanhe a inscrição: {link_inscricao}`,
+  lembrete: `Olá, {nome}!
+
+Com essa comunicação, lembramos que dia 22 se encerra o prazo para inscrição no {evento}, conforme previamente informado.
+
+Conforme as regras da inscrição, caso tenha alguma impossibilidade de pagamento, entre em contato conosco pelo WhatsApp ou pelo e-mail {email_contato}, *impreterivelmente até o dia 21/12*, explicando a sua situação e solicitando prazo para pagamento.
+
+Por padrão, na ausência de pagamento e ausência de contato, nos termos acima informados, o sistema automaticamente cancelará a inscrição.
+
+Inscrição {inscricao}: {link_inscricao}`,
   confirmacao: `Olá, {nome}!
 
 Pagamento recebido! A inscrição {inscricao} no {evento} está confirmada.
@@ -48,6 +57,7 @@ Acompanhe pelo app, aba Inscritos, com o número {numero}: {link_inscricao}`,
 export const TITULOS_MODELO: Record<TipoModelo, { titulo: string; quando: string }> = {
   espera: { titulo: "Aviso de lista de espera", quando: "E-mail ou WhatsApp, quando a inscrição entra na lista de espera" },
   cobranca: { titulo: "Cobrança (inscrição aprovada)", quando: "E-mail ou WhatsApp, depois da aprovação, para pedir o pagamento" },
+  lembrete: { titulo: "Último lembrete de pagamento", quando: "E-mail ou WhatsApp, para quem está aguardando pagamento (a gestão escolhe quando enviar)" },
   confirmacao: { titulo: "Confirmação (pagamento recebido)", quando: "E-mail ou WhatsApp, quando o pagamento é confirmado" },
   rejeicao: { titulo: "Inscrição não aprovada", quando: "E-mail e aba Inscritos, ao rejeitar (dá para editar na hora)" },
 };
