@@ -39,15 +39,22 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
       ${verEnviadas ? sql`` : sql`and whatsapp_espera_em is null`} order by enviada_em`;
 
   const bloco = (titulo: string, tipo: TipoMensagem, lista: Inscricao[]) => (
-    <section className="space-y-3">
-      <h2 className="text-lg font-bold">{titulo} <span className="text-slate-500">({lista.length})</span></h2>
-      {lista.length === 0 && <p className="cartao text-sm text-slate-500">Nada pendente aqui.</p>}
+    <details className="group/bloco rounded-2xl bg-white shadow-sm">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+        <h2 className="text-base font-bold sm:text-lg">{titulo}</h2>
+        <span className="flex shrink-0 items-center gap-2">
+          <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${lista.length ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}`}>{lista.length}</span>
+          <span className="text-slate-400 transition-transform group-open/bloco:rotate-180">▾</span>
+        </span>
+      </summary>
+      <div className="space-y-3 border-t border-slate-100 bg-slate-50/60 p-3">
+      {lista.length === 0 && <p className="px-1 text-sm text-slate-500">Nada pendente aqui.</p>}
       {lista.map((i) => {
         const zap = contatoWhatsApp(i, cfg);
         const enviadaEm = tipo === "cobranca" ? i.whatsapp_cobranca_em : tipo === "lembrete" ? (i.whatsapp_lembrete_em ?? null)
           : tipo === "confirmacao" ? i.whatsapp_confirmacao_em : i.whatsapp_espera_em;
         return (
-          <details key={i.id} className="cartao group" open={lista.length <= 3}>
+          <details key={i.id} className="cartao group">
             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
               <span>
                 <b>{i.nome}</b> <span className="text-sm text-slate-500">· nº {i.numero} · {formatarReais(valorTotal(i))}</span>
@@ -66,7 +73,8 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
           </details>
         );
       })}
-    </section>
+      </div>
+    </details>
   );
 
   return (
