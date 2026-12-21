@@ -10,7 +10,7 @@ import { criarSessao, encerrarSessao, exigirOrganizador, registrarHistorico } fr
 import { urlBase } from "@/lib/acesso";
 import { botaoEmail, enviarEmail, layoutEmail } from "@/lib/email";
 import { enviarLinkAcesso } from "@/app/inscritos/actions";
-import { tipoArquivo } from "@/lib/assinatura";
+import { tipoArquivo, verificarPdfAssinado } from "@/lib/assinatura";
 import { formatarReais, idadeNoAcampamento, precisaAutorizacaoViagem, valorTotal } from "@/lib/regras";
 import type { Inscricao, Janela, Lote } from "@/lib/tipos";
 import { COLUNA_ENVIO, type TipoMensagem } from "@/lib/whatsapp";
@@ -521,4 +521,32 @@ export async function removerPagamento(pagamentoId: string): Promise<Msg> {
   await registrarHistorico(p.inscricao_id, org.email, "Pagamento removido", formatarReais(p.valor));
   revalidatePath("/gestao", "layout");
   return { ok: true, mensagem: "Pagamento removido." };
+}
+
+/** A organização anexa a autorização de viagem recebida por fora (WhatsApp/e-mail) */
+export async function anexarAutorizacaoGestao(fd: FormData): Promise<Msg> {
+  const org = await exigirOrganizador();
+  const id = String(fd.get("id"));
+  const i = await carregar(id);
+  const arquivo = fd.get("arquivo");
+  if (!(arquivo instanceof File) || arquivo.size === 0) return { ok: false, mensagem: "Selecione o PDF." };
+  if (arquivo.size > 4 * 1024 * 1024) return { ok: false, mensagem: "Arquivo maior que 4 MB." };
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  if (tipoArquivo(bytes) !== "application/pdf") return { ok: false, mensagem: "Envie o PDF assinado no gov.br." };
+  const v = verificarPdfAssinado(bytes, i.resp_nome);
+  const observacao = `Anexado pela organização. Verificação automática: ${v.resumo}`;
+  const sql = db();
+  await sql`insert into documentos (inscricao_id, tipo, nome_arquivo, mime, tamanho, conteudo, sha256, enviado_por, observacao)
+    values (${id}, 'autorizacao_viagem', ${arquivo.name.slice(0, 120)}, 'application/pdf', ${bytes.length}, ${Buffer.from(bytes)},
+            ${createHash("sha256").update(bytes).digest("hex")}, ${org.email}, ${observacao})`;
+  if (i.status === "aguardando_documentacao")
+    await sql`update inscricoes set status = 'aguardando_aprovacao', atualizado_em = now() where id = ${id}`;
+  await registrarHistorico(id, org.email, "Autorização de viagem anexada pela organização", v.resumo);
+  revalidatePath("/gestao", "layout");
+  return {
+    ok: true,
+    mensagem: v.assinado
+      ? `Autorização anexada. ${v.resumo}. Confira e aprove o documento.`
+      : "Autorização anexada, mas SEM assinatura digital. Confira antes de aprovar.",
+  };
 }

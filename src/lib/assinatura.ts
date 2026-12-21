@@ -28,10 +28,16 @@ export function verificarPdfAssinado(bytes: Uint8Array, nomeEsperado: string | n
   const govbr = /gov-?br|governo federal/.test(certs);
   const alvo = nomeEsperado ? normalizarNome(nomeEsperado) : "";
   const nomeConfere = !!alvo && certs.includes(alvo);
+  // nome de quem assinou (pessoa física no certificado gov.br), para a organização conferir
+  const ignorar = /\b(AC|AUTORIDADE|CERTIFICADORA|BRASIL|GOVERNO|FEDERAL|INSTITUTO|ICP|RAIZ|SERPRO|ITI)\b/;
+  const assinantes = [...new Set(blocos.flatMap((b) =>
+    [...b.matchAll(/[A-ZÀ-Ú][A-ZÀ-Ú]+(?: [A-ZÀ-Ú]+){1,8}/g)].map((m) => m[0].trim())
+      .filter((n) => n.length >= 8 && n.length <= 70 && !ignorar.test(n))))];
   const partes = [
     `${blocos.length} assinatura(s) digital(is) encontrada(s)`,
     govbr ? "certificado do gov.br" : "certificado não identificado como gov.br",
-    nomeConfere ? "nome do responsável confere" : "nome do responsável não encontrado no certificado",
+    ...(assinantes.length ? [`assinado por ${assinantes.join(", ")}`] : []),
+    nomeConfere ? "nome do responsável confere" : "⚠ nome do responsável não encontrado no certificado",
   ];
   return { assinado: true, govbr, nomeConfere, resumo: partes.join(" · ") };
 }

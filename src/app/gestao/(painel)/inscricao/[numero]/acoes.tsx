@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ajustarValor, aprovar, atribuirQuarto, avaliarDocumento, cancelar, chamarDaLista, confirmarPagamento, enviarLinkPorEmail, marcarWhatsapp, enviarMensagemEmail, lerValorComprovante, registrarPagamento, removerPagamento,
+  ajustarValor, aprovar, atribuirQuarto, avaliarDocumento, cancelar, chamarDaLista, confirmarPagamento, enviarLinkPorEmail, marcarWhatsapp, enviarMensagemEmail, lerValorComprovante, registrarPagamento, removerPagamento, anexarAutorizacaoGestao,
   moverParaListaEspera, reabrirAnalise,
   rejeitar, salvarObservacao,
 } from "@/app/gestao/actions";
@@ -400,5 +400,30 @@ export function Pagamentos({ inscricaoId, total, pagamentos, podeRegistrar }: {
       )}
       {msg && <Aviso tipo={msg.ok ? "ok" : "erro"}>{msg.mensagem}</Aviso>}
     </section>
+  );
+}
+
+export function AnexarAutorizacao({ id }: { id: string }) {
+  const router = useRouter();
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [pendente, iniciar] = useTransition();
+  const [chave, setChave] = useState(0);
+  return (
+    <details className="rounded-xl border border-slate-200 p-3 text-sm">
+      <summary className="cursor-pointer font-medium text-mata-700">Anexar autorização de viagem recebida por WhatsApp/e-mail</summary>
+      <div className="mt-2 space-y-2">
+        <input key={chave} type="file" accept="application/pdf" className="text-sm" onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); setMsg(null); }} />
+        <button className="btn-primario" disabled={pendente || !arquivo} onClick={() => iniciar(async () => {
+          const fd = new FormData();
+          fd.set("id", id);
+          fd.set("arquivo", arquivo!);
+          const r = await anexarAutorizacaoGestao(fd);
+          setMsg(r);
+          if (r.ok) { setArquivo(null); setChave((k) => k + 1); router.refresh(); }
+        })}>{pendente ? "Enviando…" : "Anexar PDF"}</button>
+        {msg && <Aviso tipo={msg.ok ? "ok" : "erro"}>{msg.mensagem}</Aviso>}
+      </div>
+    </details>
   );
 }

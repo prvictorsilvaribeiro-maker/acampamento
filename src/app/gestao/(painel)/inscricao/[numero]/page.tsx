@@ -10,7 +10,7 @@ import {
 import {
   FAIXA_LABEL, STATUS_COR, STATUS_LABEL, TRANSPORTE_LABEL, VINCULOS_GRUPO2, type Documento, type Inscricao, type Quarto,
 } from "@/lib/tipos";
-import { Acoes, AvaliarDocumento, MensagemWhatsApp, Observacao, Pagamentos, SeletorQuarto } from "./acoes";
+import { Acoes, AnexarAutorizacao, AvaliarDocumento, MensagemWhatsApp, Observacao, Pagamentos, SeletorQuarto } from "./acoes";
 import { contatoWhatsApp, emailsInscricao, mensagemWhatsApp } from "@/lib/whatsapp";
 import { modeloDe } from "@/lib/mensagens";
 import { urlBase } from "@/lib/acesso";
@@ -148,6 +148,7 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
                 ))}
               </ul>
             )}
+            {precisaAutorizacaoViagem(i, cfg) && <AnexarAutorizacao id={i.id} />}
           </section>
         </div>
 
