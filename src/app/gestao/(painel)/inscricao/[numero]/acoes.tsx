@@ -413,7 +413,11 @@ export function AnexarAutorizacao({ id }: { id: string }) {
     <details className="rounded-xl border border-slate-200 p-3 text-sm">
       <summary className="cursor-pointer font-medium text-mata-700">Anexar autorização de viagem recebida por WhatsApp/e-mail</summary>
       <div className="mt-2 space-y-2">
-        <input key={chave} type="file" accept="application/pdf" className="text-sm" onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); setMsg(null); }} />
+        <label className="btn-secundario inline-flex cursor-pointer">
+          1. Escolher PDF
+          <input key={chave} type="file" accept="application/pdf" className="hidden" onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); setMsg(null); }} />
+        </label>
+        <p className="text-xs text-slate-600">{arquivo ? <>Selecionado: <b>{arquivo.name}</b></> : "Nenhum arquivo escolhido ainda."}</p>
         <button className="btn-primario" disabled={pendente || !arquivo} onClick={() => iniciar(async () => {
           const fd = new FormData();
           fd.set("id", id);
@@ -421,7 +425,7 @@ export function AnexarAutorizacao({ id }: { id: string }) {
           const r = await anexarAutorizacaoGestao(fd);
           setMsg(r);
           if (r.ok) { setArquivo(null); setChave((k) => k + 1); router.refresh(); }
-        })}>{pendente ? "Enviando…" : "Anexar PDF"}</button>
+        })}>{pendente ? "Enviando…" : "2. Anexar PDF"}</button>
         {msg && <Aviso tipo={msg.ok ? "ok" : "erro"}>{msg.mensagem}</Aviso>}
       </div>
     </details>
