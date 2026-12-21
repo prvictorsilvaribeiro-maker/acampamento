@@ -119,6 +119,9 @@ export default async function DetalheGestao(props: PageProps<"/gestao/inscricao/
                 <a className="btn-secundario" target="_blank" href={`/api/inscricao/${i.numero}/pdf/autorizacao`}>Termo de autorização</a>
                 <a className="btn-secundario" target="_blank" href={`/api/inscricao/${i.numero}/pdf/ficha`}>Ficha de saúde</a>
                 {i.status === "confirmada" && <a className="btn-secundario" target="_blank" href={`/api/inscricao/${i.numero}/pdf/recibo`}>Comprovante de inscrição</a>}
+                {precisaAutorizacaoViagem(i, cfg) && i.viagem?.resp_rg && (
+                  <a className="btn-secundario" target="_blank" href={`/api/inscricao/${i.numero}/pdf/viagem`}>Autorização de viagem (para assinar)</a>
+                )}
               </div>
             )}
             {precisaAutorizacaoViagem(i, cfg) && !docs.some((d) => d.tipo === "autorizacao_viagem") && (
