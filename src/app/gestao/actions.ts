@@ -135,7 +135,7 @@ export async function confirmarPagamento(fd: FormData): Promise<Msg> {
 }
 
 const ROTULO_ENVIO: Record<TipoMensagem, string> = {
-  cobranca: "Cobrança", lembrete: "Lembrete de pagamento", confirmacao: "Confirmação", espera: "Aviso de lista de espera",
+  cobranca: "Cobrança", lembrete: "Lembrete de pagamento", confirmacao: "Confirmação", alocacao: "Aviso de alocação", espera: "Aviso de lista de espera",
 };
 
 /** Marca (ou desmarca) que a mensagem de WhatsApp foi enviada */
@@ -145,7 +145,7 @@ export async function marcarWhatsapp(id: string, tipo: TipoMensagem, enviado: bo
   try {
     await db()`update inscricoes set ${db()(COLUNA_ENVIO[tipo])} = ${quando} where id = ${id}`;
   } catch {
-    return { ok: false, mensagem: "Falta rodar no Supabase o SQL do lembrete de pagamento." };
+    return { ok: false, mensagem: "Falta rodar no Supabase o SQL desta mensagem (lembrete ou aviso de alocação)." };
   }
   if (enviado) await registrarHistorico(id, org.email, `${ROTULO_ENVIO[tipo]} enviado(a) pelo WhatsApp`);
   revalidatePath("/gestao", "layout");
@@ -164,10 +164,11 @@ export async function enviarMensagemEmail(id: string, tipo: TipoMensagem, texto:
   const assunto = {
     cobranca: `Inscrição nº ${i.numero} aprovada — pagamento`,
     lembrete: `Inscrição nº ${i.numero} — lembrete de pagamento`,
+    alocacao: `Inscrição nº ${i.numero} — sobre a alocação das vagas`,
     confirmacao: `Inscrição nº ${i.numero} confirmada`,
     espera: `Inscrição nº ${i.numero} — lista de espera`,
   }[tipo];
-  const titulo = { cobranca: "Inscrição aprovada", lembrete: "Lembrete de pagamento", confirmacao: "Inscrição confirmada", espera: "Lista de espera" }[tipo];
+  const titulo = { cobranca: "Inscrição aprovada", lembrete: "Lembrete de pagamento", alocacao: "Alocação das vagas", confirmacao: "Inscrição confirmada", espera: "Lista de espera" }[tipo];
   const r = await enviarEmail(para.join(", "), `${assunto} · ${cfg.nome_evento}`, layoutEmail(titulo, textoParaHtml(t)));
   if (!r.ok) return { ok: false, mensagem: "Não foi possível enviar o e-mail agora. Tente de novo ou use o WhatsApp." };
   const sql = db();

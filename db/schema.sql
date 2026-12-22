@@ -95,6 +95,7 @@ create table if not exists inscricoes (
   whatsapp_confirmacao_em timestamptz,                     -- quando a mensagem de confirmação foi aberta no WhatsApp
   whatsapp_espera_em     timestamptz,                      -- quando o aviso de lista de espera foi aberto no WhatsApp
   whatsapp_lembrete_em   timestamptz,                      -- quando o último lembrete de pagamento foi enviado
+  whatsapp_alocacao_em   timestamptz,                      -- quando o aviso de alocação por quartos foi enviado
 
   criado_em              timestamptz not null default now(),
   atualizado_em          timestamptz not null default now()

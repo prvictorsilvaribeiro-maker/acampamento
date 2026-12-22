@@ -6,12 +6,13 @@ import {
 } from "./regras";
 import { modeloDe, preencherModelo } from "./mensagens";
 
-export type TipoMensagem = "cobranca" | "lembrete" | "confirmacao" | "espera";
+export type TipoMensagem = "cobranca" | "lembrete" | "confirmacao" | "espera" | "alocacao";
 
 /** Coluna que guarda quando cada mensagem foi enviada */
 export const COLUNA_ENVIO: Record<TipoMensagem, string> = {
   cobranca: "whatsapp_cobranca_em",
   lembrete: "whatsapp_lembrete_em",
+  alocacao: "whatsapp_alocacao_em",
   confirmacao: "whatsapp_confirmacao_em",
   espera: "whatsapp_espera_em",
 };

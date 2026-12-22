@@ -34,6 +34,21 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
         order by i.numero`
     : [];
 
+  // aviso de alocação: quem se inscreveu depois do N-ésimo inscrito (ordem de envio do formulário)
+  const aPartir = Math.max(1, Number(sp.a_partir) || 110);
+  const [{ temAlocacao }] = await sql<{ temAlocacao: boolean }[]>`
+    select exists (select 1 from information_schema.columns where table_name = 'inscricoes' and column_name = 'whatsapp_alocacao_em') "temAlocacao"`;
+  const alocacoes = temAlocacao
+    ? await sql<Inscricao[]>`
+        select * from (
+          select i.*, row_number() over (order by i.enviada_em, i.numero) as ordem
+          from inscricoes i where i.status <> 'iniciada' and i.enviada_em is not null
+        ) x
+        where x.ordem > ${aPartir} and x.status not in ('rejeitada', 'cancelada')
+          ${verEnviadas ? sql`` : sql`and x.whatsapp_alocacao_em is null`}
+        order by x.ordem`
+    : [];
+
   const esperas = await sql<Inscricao[]>`
     select * from inscricoes where status = 'lista_espera'
       ${verEnviadas ? sql`` : sql`and whatsapp_espera_em is null`} order by enviada_em`;
@@ -52,6 +67,7 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
       {lista.map((i) => {
         const zap = contatoWhatsApp(i, cfg);
         const enviadaEm = tipo === "cobranca" ? i.whatsapp_cobranca_em : tipo === "lembrete" ? (i.whatsapp_lembrete_em ?? null)
+          : tipo === "alocacao" ? (i.whatsapp_alocacao_em ?? null)
           : tipo === "confirmacao" ? i.whatsapp_confirmacao_em : i.whatsapp_espera_em;
         return (
           <details key={i.id} className="cartao group">
@@ -97,6 +113,20 @@ export default async function FilaWhatsapp(props: PageProps<"/gestao/whatsapp">)
         : <p className="cartao text-sm text-slate-600">Para usar o <b>último lembrete de pagamento</b>, rode no Supabase o SQL <code>db/migracao-lembrete.sql</code>.</p>}
       {bloco("Confirmações (pagamento recebido)", "confirmacao", confirmacoes)}
       {bloco("Avisos de lista de espera", "espera", esperas)}
+      {temAlocacao ? (
+        <div className="space-y-2">
+          {bloco(`Aviso de alocação por quartos (a partir do ${aPartir + 1}º inscrito)`, "alocacao", alocacoes)}
+          <form className="flex flex-wrap items-center gap-2 px-1 text-xs text-slate-600">
+            {verEnviadas && <input type="hidden" name="enviadas" value="1" />}
+            Contar a partir do inscrito nº
+            <input name="a_partir" type="number" min={1} defaultValue={aPartir} className="campo w-20 py-1 text-xs" />
+            <button className="btn-secundario py-1 text-xs">Atualizar</button>
+            <span>(ordem de envio do formulário; rejeitadas e canceladas não recebem)</span>
+          </form>
+        </div>
+      ) : (
+        <p className="cartao text-sm text-slate-600">Para usar o <b>aviso de alocação por quartos</b>, rode no Supabase o SQL <code>db/migracao-alocacao.sql</code>.</p>
+      )}
     </div>
   );
 }

@@ -47,7 +47,7 @@ export type Configuracao = {
   /** Convite do grupo do WhatsApp dos confirmados (vazio = não envia) */
   link_grupo_whatsapp: string;
   /** Modelos de mensagem editados na Gestão (vazio = usa o padrão) */
-  mensagens: Partial<Record<"espera" | "cobranca" | "lembrete" | "confirmacao" | "rejeicao", string>>;
+  mensagens: Partial<Record<"espera" | "cobranca" | "lembrete" | "confirmacao" | "rejeicao" | "alocacao", string>>;
   regras_texto: string;
 };
 
@@ -127,6 +127,8 @@ export type Inscricao = {
   whatsapp_espera_em: string | null;
   /** só existe depois da migração do lembrete */
   whatsapp_lembrete_em?: string | null;
+  /** só existe depois da migração do aviso de alocação */
+  whatsapp_alocacao_em?: string | null;
   enviada_em: string | null;
   lote: number | null;
   valor_inscricao: number | null;

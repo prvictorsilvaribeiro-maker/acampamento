@@ -2,7 +2,7 @@
 // Variáveis entre chaves são trocadas pelos dados da inscrição. Uma linha cuja variável
 // "de linha" fica vazia (ex.: {prazo}, {link_grupo}) some da mensagem.
 
-export type TipoModelo = "espera" | "cobranca" | "lembrete" | "confirmacao" | "rejeicao";
+export type TipoModelo = "espera" | "cobranca" | "lembrete" | "confirmacao" | "alocacao" | "rejeicao";
 
 export const MOTIVO_REJEICAO_PADRAO = `Recebemos com alegria seu pedido de inscrição no Acampamento.
 Porém, nesta fase inicial, as inscrições estão destinadas aos membros da Igreja (Grupo 1).
@@ -51,6 +51,13 @@ Comprovante de inscrição: {link_comprovante}
 Entre no grupo do WhatsApp do acampamento{repasse}: {link_grupo}
 
 Acompanhe pelo app, aba Inscritos, com o número {numero}: {link_inscricao}`,
+  alocacao: `Olá, {nome}!
+
+Recebemos a inscrição {inscricao} no {evento}.
+
+Completamos 110 inscritos. A alocação das vagas a partir de agora terá em vista o preenchimento de lacunas nos quartos (por exemplo, 118 vagas preenchidas e faltam 2 vagas femininas para a UPA. Mesmo que um homem tenha se inscrito primeiro, dar-se-á preferência àquelas que possam preencher as vagas).
+
+Acompanhe a inscrição: {link_inscricao}`,
   rejeicao: MOTIVO_REJEICAO_PADRAO,
 };
 
@@ -59,6 +66,7 @@ export const TITULOS_MODELO: Record<TipoModelo, { titulo: string; quando: string
   cobranca: { titulo: "Cobrança (inscrição aprovada)", quando: "E-mail ou WhatsApp, depois da aprovação, para pedir o pagamento" },
   lembrete: { titulo: "Último lembrete de pagamento", quando: "E-mail ou WhatsApp, para quem está aguardando pagamento (a gestão escolhe quando enviar)" },
   confirmacao: { titulo: "Confirmação (pagamento recebido)", quando: "E-mail ou WhatsApp, quando o pagamento é confirmado" },
+  alocacao: { titulo: "Aviso de alocação por quartos", quando: "E-mail ou WhatsApp, para quem se inscreveu depois do 110º inscrito" },
   rejeicao: { titulo: "Inscrição não aprovada", quando: "E-mail e aba Inscritos, ao rejeitar (dá para editar na hora)" },
 };
 
