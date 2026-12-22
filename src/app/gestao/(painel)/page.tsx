@@ -64,13 +64,13 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
         when 'lista_espera' then 3 else 4 end,
       i.enviada_em nulls last, i.numero`;
 
-  const cards: { rotulo: string; valor: string; href?: string; destaque?: boolean }[] = [
+  const cards: { rotulo: string; valor: string; detalhe?: string; href?: string; destaque?: boolean }[] = [
     { rotulo: "Vagas ocupadas", valor: `${ocupadas} / ${cfg.vagas}` },
     { rotulo: "Para aprovar", valor: String(por.aguardando_aprovacao?.n ?? 0), href: "/gestao?status=aguardando_aprovacao", destaque: !!por.aguardando_aprovacao?.n },
     { rotulo: "Lista de espera", valor: String(por.lista_espera?.n ?? 0), href: "/gestao/lista-espera" },
     { rotulo: "Aguardando documentação", valor: String(por.aguardando_documentacao?.n ?? 0), href: "/gestao?status=aguardando_documentacao" },
-    { rotulo: "Aguardando pagamento", valor: `${por.aguardando_pagamento?.n ?? 0} · ${formatarReais(por.aguardando_pagamento?.total)}`, href: "/gestao?status=aguardando_pagamento" },
-    { rotulo: "Confirmadas", valor: `${por.confirmada?.n ?? 0} · ${formatarReais(por.confirmada?.total)}`, href: "/gestao?status=confirmada" },
+    { rotulo: "Aguardando pagamento", valor: String(por.aguardando_pagamento?.n ?? 0), detalhe: formatarReais(por.aguardando_pagamento?.total), href: "/gestao?status=aguardando_pagamento" },
+    { rotulo: "Confirmadas", valor: String(por.confirmada?.n ?? 0), detalhe: formatarReais(por.confirmada?.total), href: "/gestao?status=confirmada" },
     { rotulo: "Recebido (pagamentos)", valor: formatarReais(recebido), href: "/gestao?pagamento=nao_quitadas" },
     { rotulo: "Mensagens a enviar", valor: String(linhasZap), href: "/gestao/whatsapp", destaque: linhasZap > 0 },
     { rotulo: "Formulários não concluídos", valor: String(por.iniciada?.n ?? 0), href: "/gestao?status=iniciada" },
@@ -88,18 +88,19 @@ export default async function PainelInscricoes(props: PageProps<"/gestao">) {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {cards.map((c) => {
           const conteudo = (
             <>
               <p className="text-xs text-slate-500">{c.rotulo}</p>
-              <p className={`mt-1 text-lg font-bold ${c.destaque ? "text-sky-700" : ""}`}>{c.valor}</p>
+              <p className={`mt-1 break-words text-lg font-bold leading-tight ${c.destaque ? "text-sky-700" : ""}`}>{c.valor}</p>
+              {c.detalhe && <p className="mt-0.5 text-sm font-medium text-slate-600">{c.detalhe}</p>}
             </>
           );
           return c.href ? (
-            <Link key={c.rotulo} href={c.href} className="rounded-2xl bg-white p-4 shadow-sm hover:ring-2 hover:ring-mata-200">{conteudo}</Link>
+            <Link key={c.rotulo} href={c.href} className="min-w-0 rounded-2xl bg-white p-4 shadow-sm hover:ring-2 hover:ring-mata-200">{conteudo}</Link>
           ) : (
-            <div key={c.rotulo} className="rounded-2xl bg-white p-4 shadow-sm">{conteudo}</div>
+            <div key={c.rotulo} className="min-w-0 rounded-2xl bg-white p-4 shadow-sm">{conteudo}</div>
           );
         })}
       </div>
