@@ -10,6 +10,7 @@ export type LinhaGrafico = {
   status: Status;
   statusLabel: string;
   v: Record<string, string | null>;
+  det: Record<string, string>;
 };
 
 type Dimensao = { chave: string; titulo: string; ordem?: string[]; nota?: string };
@@ -179,7 +180,10 @@ export function Graficos({ linhas }: { linhas: LinhaGrafico[] }) {
             {selecionada.itens.map((l) => (
               <li key={l.numero}>
                 <Link href={`/gestao/inscricao/${l.numero}`} className="flex items-center justify-between gap-3 py-2 hover:bg-slate-50">
-                  <span><span className="text-slate-500">nº {l.numero}</span> · <b>{l.nome}</b></span>
+                  <span className="min-w-0">
+                    <span className="text-slate-500">nº {l.numero}</span> · <b>{l.nome}</b>
+                    {l.det[dim] && <span className="mt-0.5 block text-xs text-amber-800">{l.det[dim]}</span>}
+                  </span>
                   <span className="shrink-0 text-xs text-slate-600">{l.statusLabel}</span>
                 </Link>
               </li>

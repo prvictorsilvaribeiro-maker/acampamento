@@ -21,6 +21,9 @@ export default async function PaginaGraficos() {
     const idade = idadeNoAcampamento(i.data_nascimento, cfg);
     const total = valorTotal(i);
     const s = i.saude ?? {};
+    const junta = (...partes: (string | undefined | null)[]) => partes.map((x) => x?.trim()).filter(Boolean).join(" · ");
+    const alergia = s.tem_alergia ? junta(`Alergia: ${junta((s.alergias_tipos ?? []).join(", "), s.alergias_descricao) || "sim"}`) : "";
+    const condicao = junta((s.condicoes ?? []).join(", "), s.condicoes_outras);
     const pagavel = i.status === "aguardando_pagamento" || i.status === "confirmada";
     return {
       numero: i.numero,
@@ -38,10 +41,17 @@ export default async function PaginaGraficos() {
         status: STATUS_LABEL[i.status],
         pagamento: !pagavel || total <= 0 ? null : i.pago >= total - 0.009 ? "100% pago" : i.pago > 0 ? "Pago em parte" : "Nada pago",
         lote: i.lote ? `Lote ${i.lote}` : null,
-        saude: s.tem_alergia || (s.condicoes?.length ?? 0) > 0 ? "Sim" : "Não",
+        saude: s.tem_alergia || (s.condicoes?.length ?? 0) > 0 || !!s.condicoes_outras?.trim() ? "Sim" : "Não",
         alimentacao: (s.restricoes_alimentares?.length ?? 0) > 0 || !!s.restricoes_outras ? "Sim" : "Não",
         atividade: s.restricao_atividade ? "Com restrição" : "Sem restrição",
         quarto: i.quarto_nome ? "Com quarto" : "Sem quarto",
+      },
+      // resumo mostrado na lista ao clicar numa fatia
+      det: {
+        saude: junta(alergia, condicao ? `Condição: ${condicao}` : ""),
+        alimentacao: junta((s.restricoes_alimentares ?? []).join(", "), s.restricoes_outras),
+        atividade: s.restricao_atividade ? s.restricao_atividade_descricao ?? "" : "",
+        gincana: "",
       },
     };
   });
